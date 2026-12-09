@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Runtime.Versioning;
 using System.Windows.Forms;
@@ -31,6 +31,7 @@ namespace mRemoteNG.UI.Freeterm
         {
             DockAreas = DockAreas.Document;
             HideOnClose = true;
+            Icon = Properties.Resources.mRemoteNG_Icon;
             AutoScroll = true;
             Padding = new Padding(56, 48, 56, 32);
 

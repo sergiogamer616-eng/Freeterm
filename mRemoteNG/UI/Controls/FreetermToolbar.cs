@@ -59,6 +59,9 @@ namespace mRemoteNG.UI.Controls
         internal Color HoverFill { get; private set; } = Color.FromArgb(40, 255, 255, 255);
         internal Color PressedFill { get; private set; } = Color.FromArgb(70, 255, 255, 255);
         internal Color SeparatorColor { get; private set; } = Color.FromArgb(40, 255, 255, 255);
+        internal Color MenuBack { get; private set; } = SystemColors.Menu;
+        internal Color MenuHover { get; private set; } = SystemColors.MenuHighlight;
+        internal Color MenuBorder { get; private set; } = SystemColors.ControlDark;
 
         public FreetermToolbar(FrmMain mainForm)
         {
@@ -129,8 +132,17 @@ namespace mRemoteNG.UI.Controls
             PressedFill = dark ? Color.FromArgb(64, 255, 255, 255) : Color.FromArgb(48, 0, 0, 0);
             SeparatorColor = dark ? Color.FromArgb(44, 255, 255, 255) : Color.FromArgb(40, 0, 0, 0);
 
+            MenuBack = Shift(back, dark ? 10 : -6);
+            MenuHover = Shift(back, dark ? 34 : -28);
+            MenuBorder = Shift(back, dark ? 48 : -60);
+
             RebuildLayout();
         }
+
+        private static Color Shift(Color color, int amount) => Color.FromArgb(
+            Math.Clamp(color.R + amount, 0, 255),
+            Math.Clamp(color.G + amount, 0, 255),
+            Math.Clamp(color.B + amount, 0, 255));
 
         internal double GetHoverAmount(ToolStripItem item) =>
             _hover.TryGetValue(item, out HoverState state) ? EaseOut(state.Progress) : 0;
@@ -365,13 +377,14 @@ namespace mRemoteNG.UI.Controls
         private void BuildToolsMenu()
         {
             ToolStripItemCollection items = _btnTools.DropDownItems;
-            // Borrow the themed renderer of the main menu so this drop-down matches the other menus.
-            try { _btnTools.DropDown.Renderer = _mainForm.msMain.Renderer; }
-            catch (Exception) { /* keep the default renderer */ }
+            // The drop-down is its own window with its own renderer; give it the toolbar's colours.
+            _btnTools.DropDown.Renderer = new ToolStripProfessionalRenderer(new FreetermMenuColors(this)) { RoundedEdges = false };
+            _btnTools.DropDown.BackColor = MenuBack;
+            _btnTools.DropDown.ForeColor = ForeColor;
             foreach (ToolStripItem old in items.Cast<ToolStripItem>().ToList()) old.Dispose();
             items.Clear();
 
-            ToolStripMenuItem externalTools = new(Language.ExternalTool);
+            ToolStripMenuItem externalTools = new(Language.ExternalTool) { ForeColor = ForeColor };
             externalTools.Click += (_, _) => AppWindows.Show(WindowType.ExternalApps);
             items.Add(externalTools);
 
@@ -380,7 +393,7 @@ namespace mRemoteNG.UI.Controls
                 foreach (var plugin in Runtime.PluginService.GetToolsMenuPlugins().OrderBy(plugin => plugin.ToolWindow.SortOrder))
                 {
                     string pluginId = plugin.Id;
-                    ToolStripMenuItem item = new(plugin.ToolWindow.MenuText) { Image = plugin.ToolWindow.Icon };
+                    ToolStripMenuItem item = new(plugin.ToolWindow.MenuText) { Image = plugin.ToolWindow.Icon, ForeColor = ForeColor };
                     item.Click += (_, _) => Runtime.PluginService.ShowToolWindow(pluginId);
                     items.Add(item);
                 }
@@ -405,6 +418,31 @@ namespace mRemoteNG.UI.Controls
 
             base.Dispose(disposing);
         }
+    }
+
+    /// <summary>Colours for the toolbar's drop-down menus, taken from the toolbar's current theme.</summary>
+    [SupportedOSPlatform("windows")]
+    internal sealed class FreetermMenuColors : ProfessionalColorTable
+    {
+        private readonly FreetermToolbar _toolbar;
+
+        public FreetermMenuColors(FreetermToolbar toolbar)
+        {
+            _toolbar = toolbar;
+            UseSystemColors = false;
+        }
+
+        public override Color ToolStripDropDownBackground => _toolbar.MenuBack;
+        public override Color ImageMarginGradientBegin => _toolbar.MenuBack;
+        public override Color ImageMarginGradientMiddle => _toolbar.MenuBack;
+        public override Color ImageMarginGradientEnd => _toolbar.MenuBack;
+        public override Color MenuBorder => _toolbar.MenuBorder;
+        public override Color MenuItemBorder => _toolbar.MenuHover;
+        public override Color MenuItemSelected => _toolbar.MenuHover;
+        public override Color MenuItemSelectedGradientBegin => _toolbar.MenuHover;
+        public override Color MenuItemSelectedGradientEnd => _toolbar.MenuHover;
+        public override Color SeparatorDark => _toolbar.MenuBorder;
+        public override Color SeparatorLight => _toolbar.MenuBack;
     }
 
     /// <summary>
