@@ -205,7 +205,7 @@ namespace mRemoteNG.UI.Controls
             Invalidate();
         }
 
-        private static Bitmap DrawGlyph(string glyph, int size, Color color)
+        internal static Bitmap DrawGlyph(string glyph, int size, Color color)
         {
             Bitmap bitmap = new(size, size);
             using Graphics graphics = Graphics.FromImage(bitmap);
@@ -335,16 +335,7 @@ namespace mRemoteNG.UI.Controls
 
         internal void NewSession()
         {
-            try
-            {
-                AppWindows.TreeForm.Show(_mainForm.pnlDock);
-                AppWindows.TreeForm.ConnectionTree.AddConnection();
-                AppWindows.ConfigForm.Show(_mainForm.pnlDock);
-            }
-            catch (Exception ex)
-            {
-                Runtime.MessageCollector.AddExceptionStackTrace("Freeterm toolbar: creating a new session failed.", ex);
-            }
+            SessionActions.NewSession();
         }
 
         internal void ShowSessions()

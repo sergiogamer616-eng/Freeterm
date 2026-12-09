@@ -55,6 +55,8 @@ namespace mRemoteNG.UI.Controls
         private ToolStripMenuItem _cMenTreeMoveDown;
         private ToolStripMenuItem _cMenTreeToolsExternalApps;
         private ToolStripMenuItem _cMenTreeDuplicate;
+        private ToolStripMenuItem _cMenTreeEditSession;
+        private ToolStripMenuItem _cMenTreePingHost;
         private ToolStripMenuItem _cMenInheritanceSubMenu;
         private ToolStripMenuItem _cMenTreeConnectWithOptionsChoosePanelBeforeConnecting;
         private ToolStripMenuItem _cMenTreeConnectWithOptionsDontConnectToConsoleSession;
@@ -75,6 +77,7 @@ namespace mRemoteNG.UI.Controls
         {
             _connectionTree = connectionTree;
             InitializeComponent();
+            AddFreetermItems();
             ApplyLanguage();
             EnableShortcutKeys();
             Opening += (sender, args) =>
@@ -89,6 +92,20 @@ namespace mRemoteNG.UI.Controls
 
                 ShowHideMenuItems();
             };
+        }
+
+        // Freeterm's own entries, placed with the other per-session commands.
+        private void AddFreetermItems()
+        {
+            _cMenTreeEditSession = new ToolStripMenuItem { Name = "_cMenTreeEditSession" };
+            _cMenTreeEditSession.Click += (_, _) => UI.Freeterm.SessionActions.EditSession(_connectionTree.SelectedNode);
+            _cMenTreePingHost = new ToolStripMenuItem { Name = "_cMenTreePingHost" };
+            _cMenTreePingHost.Click += (_, _) => UI.Freeterm.SessionActions.Ping(_connectionTree.SelectedNode);
+
+            int index = Items.IndexOf(_cMenTreeDuplicate);
+            if (index < 0) index = Items.Count;
+            Items.Insert(index, _cMenTreePingHost);
+            Items.Insert(index, _cMenTreeEditSession);
         }
 
         private void InitializeComponent()
@@ -489,6 +506,8 @@ namespace mRemoteNG.UI.Controls
             _cMenTreeToolsExternalApps.Text = Language._Tools;
 
             _cMenTreeDuplicate.Text = Language.Duplicate;
+            if (_cMenTreeEditSession != null) _cMenTreeEditSession.Text = UI.Freeterm.FreetermStrings.EditSession;
+            if (_cMenTreePingHost != null) _cMenTreePingHost.Text = UI.Freeterm.FreetermStrings.PingHost;
             _cMenTreeRename.Text = Language.Rename;
             _cMenTreeDelete.Text = Language.Delete;
             _cMenTreeCopyHostname.Text = Language.CopyHostname;
@@ -570,6 +589,9 @@ namespace mRemoteNG.UI.Controls
                 {
                     ShowHideMenuItemsForConnectionNode(_connectionTree.SelectedNode);
                 }
+
+                _cMenTreeEditSession.Enabled = UI.Freeterm.SessionActions.CanEdit(_connectionTree.SelectedNode);
+                _cMenTreePingHost.Enabled = UI.Freeterm.SessionActions.CanPing(_connectionTree.SelectedNode);
 
                 _cMenInheritanceSubMenu.Enabled = _cMenInheritanceSubMenu.DropDownItems
                     .OfType<ToolStripMenuItem>().Any(i => i.Enabled);

@@ -663,6 +663,38 @@ namespace mRemoteNG.UI.Controls.ConnectionTree
             BeginRename();
         }
 
+        /// <summary>A new, unattached connection carrying the user's default settings.</summary>
+        public ConnectionInfo CreateConnectionWithDefaults()
+        {
+            ConnectionInfo newNode = new();
+            DefaultConnectionInfo.Instance.SaveTo(newNode);
+            DefaultConnectionInheritance.Instance.SaveTo(newNode.Inheritance);
+            return newNode;
+        }
+
+        /// <summary>
+        /// Adds an already filled-in connection under the selected folder (or the root) and
+        /// selects it, without resetting it to the defaults or starting an inline rename.
+        /// </summary>
+        public void AddPreparedConnection(ConnectionInfo newNode)
+        {
+            if (newNode == null) return;
+
+            ConnectionInfo parentNode = SelectedNode;
+            if (parentNode == null ||
+                parentNode.GetTreeNodeType() == TreeNodeType.PuttyRoot ||
+                parentNode.GetTreeNodeType() == TreeNodeType.PuttySession)
+                parentNode = GetRootConnectionNode();
+
+            _connectionTreeSearchTextFilter.SpecialInclusionList.Add(newNode);
+            ContainerInfo parent = parentNode as ContainerInfo ?? parentNode?.Parent;
+            if (parent == null) return;
+            newNode.SetParent(parent);
+            ExpandWithoutAnimation(parent);
+            SelectObject(newNode, true);
+            EnsureModelVisible(newNode);
+        }
+
         public void DuplicateSelectedNode()
         {
             if (SelectedNode == null)

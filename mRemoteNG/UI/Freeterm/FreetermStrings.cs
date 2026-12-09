@@ -31,6 +31,50 @@ namespace mRemoteNG.UI.Freeterm
         public static string HomeNewSession => Spanish ? "Nueva sesión" : "New session";
         public static string HomeShowSessions => Spanish ? "Ver sesiones" : "Show sessions";
         public static string HomeSettings => Spanish ? "Ajustes" : "Settings";
+        // Session dialog
+        public static string SessionDialogNew => Spanish ? "Nueva sesión" : "New session";
+        public static string SessionDialogEdit => Spanish ? "Editar sesión" : "Edit session";
+        public static string Host => Spanish ? "Servidor" : "Remote host";
+        public static string Distribution => Spanish ? "Distribución" : "Distribution";
+        public static string Username => Spanish ? "Usuario" : "Username";
+        public static string Password => Spanish ? "Contraseña" : "Password";
+        public static string Port => Spanish ? "Puerto" : "Port";
+        public static string TabSsh => Spanish ? "SSH avanzado" : "Advanced SSH";
+        public static string TabNetwork => Spanish ? "Red" : "Network";
+        public static string TabBookmark => Spanish ? "Marcador" : "Bookmark";
+        public static string X11Forwarding => Spanish ? "Reenvío X11" : "X11 forwarding";
+        public static string Compression => Spanish ? "Compresión" : "Compression";
+        public static string ExecuteCommand => Spanish ? "Ejecutar comando al conectar" : "Execute command on connect";
+        public static string PrivateKey => Spanish ? "Clave privada" : "Private key";
+        public static string Browse => Spanish ? "Examinar…" : "Browse…";
+        public static string PrivateKeyHint => Spanish
+            ? "El terminal integrado (PuTTY) solo carga claves .ppk. Convierte las .pem u OpenSSH con PuTTYgen."
+            : "The embedded terminal (PuTTY) only loads .ppk keys. Convert .pem or OpenSSH keys with PuTTYgen.";
+        public static string ExtraSshOptions => Spanish ? "Otras opciones SSH" : "Other SSH options";
+        public static string JumpHost => Spanish ? "Pasarela SSH (host de salto)" : "SSH gateway (jump host)";
+        public static string JumpHostHint => Spanish
+            ? "Elige otra sesión SSH guardada; la conexión pasará a través de ella."
+            : "Pick another saved SSH session; the connection will go through it.";
+        public static string None => Spanish ? "(ninguna)" : "(none)";
+        public static string SessionName => Spanish ? "Nombre de la sesión" : "Session name";
+        public static string Icon => Spanish ? "Icono" : "Icon";
+        public static string Panel => Spanish ? "Abrir en el panel" : "Open in panel";
+        public static string Comments => Spanish ? "Comentarios" : "Comments";
+        public static string Ok => Spanish ? "Aceptar" : "OK";
+        public static string Cancel => Spanish ? "Cancelar" : "Cancel";
+        public static string HostRequired => Spanish ? "Escribe el servidor al que conectar." : "Enter the host to connect to.";
+        public static string KeyFiles => Spanish ? "Claves de PuTTY (*.ppk)|*.ppk|Todos los archivos (*.*)|*.*" : "PuTTY keys (*.ppk)|*.ppk|All files (*.*)|*.*";
+
+        // Tree menu and ping
+        public static string EditSession => Spanish ? "Editar sesión…" : "Edit session…";
+        public static string PingHost => Spanish ? "Hacer ping al servidor" : "Ping host";
+        public static string PingTitle => Spanish ? "Ping a {0}" : "Ping {0}";
+        public static string PingReply => Spanish ? "Respuesta de {0}: tiempo={1} ms" : "Reply from {0}: time={1} ms";
+        public static string PingFailed => Spanish ? "Sin respuesta: {0}" : "No reply: {0}";
+        public static string PingError => Spanish ? "Error: {0}" : "Error: {0}";
+        public static string PingSummary => Spanish ? "{0} de {1} respuestas recibidas." : "{0} of {1} replies received.";
+        public static string Close => Spanish ? "Cerrar" : "Close";
+
         public static string HomeHint => Spanish
             ? "Para conectar rápido, escribe usuario@servidor en la barra de conexión rápida y pulsa Intro."
             : "To connect quickly, type user@host in the quick connect bar and press Enter.";

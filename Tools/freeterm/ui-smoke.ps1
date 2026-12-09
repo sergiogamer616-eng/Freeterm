@@ -120,7 +120,26 @@ Save-Screen '04-tools-menu'
 [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 600
 
 if (-not (Click-Element $root 'Session')) { $failures++ }
-Save-Screen '05-new-session'
+Start-Sleep -Seconds 2
+Save-Screen '05-session-dialog-ssh'
+$desktop = [System.Windows.Automation.AutomationElement]::RootElement
+$dialogCondition = New-Object System.Windows.Automation.PropertyCondition(
+    [System.Windows.Automation.AutomationElement]::NameProperty, 'New session')
+$dialog = $desktop.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $dialogCondition)
+if ($null -eq $dialog) {
+    Log "session dialog NOT FOUND"; $failures++
+} else {
+    if (-not (Click-Element $dialog 'Network')) { $failures++ }
+    Save-Screen '05b-session-dialog-network'
+    if (-not (Click-Element $dialog 'Bookmark')) { $failures++ }
+    Save-Screen '05c-session-dialog-bookmark'
+    if (-not (Click-Element $dialog 'RDP')) { $failures++ }
+    Save-Screen '05d-session-dialog-rdp'
+    if (-not (Click-Element $dialog 'OK')) { $failures++ }
+    Save-Screen '05e-session-dialog-validation'
+    if (-not (Click-Element $dialog 'Cancel')) { $failures++ }
+    Start-Sleep -Seconds 1
+}
 
 if (-not (Click-Element $root 'MultiExec')) { $failures++ }
 Save-Screen '06-multiexec'
