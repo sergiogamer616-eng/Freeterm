@@ -57,6 +57,10 @@ namespace mRemoteNG.UI.Controls
         private ToolStripMenuItem _cMenTreeDuplicate;
         private ToolStripMenuItem _cMenTreeEditSession;
         private ToolStripMenuItem _cMenTreePingHost;
+        private ToolStripMenuItem _cMenTreeConnectAs;
+        private ToolStripMenuItem _cMenTreeSaveAsDefaults;
+        private ToolStripMenuItem _cMenTreeCopySettings;
+        private ToolStripMenuItem _cMenTreePasteSettings;
         private ToolStripMenuItem _cMenInheritanceSubMenu;
         private ToolStripMenuItem _cMenTreeConnectWithOptionsChoosePanelBeforeConnecting;
         private ToolStripMenuItem _cMenTreeConnectWithOptionsDontConnectToConsoleSession;
@@ -102,10 +106,25 @@ namespace mRemoteNG.UI.Controls
             _cMenTreePingHost = new ToolStripMenuItem { Name = "_cMenTreePingHost" };
             _cMenTreePingHost.Click += (_, _) => UI.Freeterm.SessionActions.Ping(_connectionTree.SelectedNode);
 
+            _cMenTreeConnectAs = new ToolStripMenuItem { Name = "_cMenTreeConnectAs" };
+            _cMenTreeConnectAs.Click += (_, _) => UI.Freeterm.SessionActions.ConnectAs(_connectionTree.SelectedNode);
+            _cMenTreeSaveAsDefaults = new ToolStripMenuItem { Name = "_cMenTreeSaveAsDefaults" };
+            _cMenTreeSaveAsDefaults.Click += (_, _) => UI.Freeterm.SessionActions.SaveAsDefaults(_connectionTree.SelectedNode);
+            _cMenTreeCopySettings = new ToolStripMenuItem { Name = "_cMenTreeCopySettings" };
+            _cMenTreeCopySettings.Click += (_, _) => UI.Freeterm.SessionActions.CopySettings(_connectionTree.SelectedNode);
+            _cMenTreePasteSettings = new ToolStripMenuItem { Name = "_cMenTreePasteSettings" };
+            _cMenTreePasteSettings.Click += (_, _) => UI.Freeterm.SessionActions.PasteSettings(_connectionTree.SelectedNode);
+
             int index = Items.IndexOf(_cMenTreeDuplicate);
             if (index < 0) index = Items.Count;
+            Items.Insert(index, _cMenTreePasteSettings);
+            Items.Insert(index, _cMenTreeCopySettings);
+            Items.Insert(index, _cMenTreeSaveAsDefaults);
             Items.Insert(index, _cMenTreePingHost);
             Items.Insert(index, _cMenTreeEditSession);
+
+            int connectIndex = Items.IndexOf(_cMenTreeConnectWithOptions);
+            Items.Insert(connectIndex < 0 ? 0 : connectIndex, _cMenTreeConnectAs);
         }
 
         private void InitializeComponent()
@@ -508,6 +527,10 @@ namespace mRemoteNG.UI.Controls
             _cMenTreeDuplicate.Text = Language.Duplicate;
             if (_cMenTreeEditSession != null) _cMenTreeEditSession.Text = UI.Freeterm.FreetermStrings.EditSession;
             if (_cMenTreePingHost != null) _cMenTreePingHost.Text = UI.Freeterm.FreetermStrings.PingHost;
+            if (_cMenTreeConnectAs != null) _cMenTreeConnectAs.Text = UI.Freeterm.FreetermStrings.ConnectAs;
+            if (_cMenTreeSaveAsDefaults != null) _cMenTreeSaveAsDefaults.Text = UI.Freeterm.FreetermStrings.SaveAsDefaults;
+            if (_cMenTreeCopySettings != null) _cMenTreeCopySettings.Text = UI.Freeterm.FreetermStrings.CopySettings;
+            if (_cMenTreePasteSettings != null) _cMenTreePasteSettings.Text = UI.Freeterm.FreetermStrings.PasteSettings;
             _cMenTreeRename.Text = Language.Rename;
             _cMenTreeDelete.Text = Language.Delete;
             _cMenTreeCopyHostname.Text = Language.CopyHostname;
@@ -592,6 +615,11 @@ namespace mRemoteNG.UI.Controls
 
                 _cMenTreeEditSession.Enabled = UI.Freeterm.SessionActions.CanEdit(_connectionTree.SelectedNode);
                 _cMenTreePingHost.Enabled = UI.Freeterm.SessionActions.CanPing(_connectionTree.SelectedNode);
+                bool editable = UI.Freeterm.SessionActions.CanEdit(_connectionTree.SelectedNode);
+                _cMenTreeConnectAs.Enabled = editable;
+                _cMenTreeSaveAsDefaults.Enabled = editable;
+                _cMenTreeCopySettings.Enabled = editable;
+                _cMenTreePasteSettings.Enabled = editable && UI.Freeterm.SessionActions.HasCopiedSettings;
 
                 _cMenInheritanceSubMenu.Enabled = _cMenInheritanceSubMenu.DropDownItems
                     .OfType<ToolStripMenuItem>().Any(i => i.Enabled);

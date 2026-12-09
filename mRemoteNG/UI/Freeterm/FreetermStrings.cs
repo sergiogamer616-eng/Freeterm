@@ -65,6 +65,33 @@ namespace mRemoteNG.UI.Freeterm
         public static string HostRequired => Spanish ? "Escribe el servidor al que conectar." : "Enter the host to connect to.";
         public static string KeyFiles => Spanish ? "Claves de PuTTY (*.ppk)|*.ppk|Todos los archivos (*.*)|*.*" : "PuTTY keys (*.ppk)|*.ppk|All files (*.*)|*.*";
 
+        public static string TabTerminal => Spanish ? "Terminal" : "Terminal";
+        public static string Font => Spanish ? "Fuente" : "Font";
+        public static string TextColor => Spanish ? "Color del texto" : "Text colour";
+        public static string BackgroundColor => Spanish ? "Color de fondo" : "Background colour";
+        public static string Preview => Spanish ? "Vista previa" : "Preview";
+        public static string TerminalType => Spanish ? "Tipo de terminal" : "Terminal type";
+        public static string BackspaceCtrlH => Spanish ? "Retroceso envía ^H" : "Backspace sends ^H";
+        public static string LogToFile => Spanish ? "Registrar la salida en un archivo" : "Log terminal output to a file";
+        public static string LogFiles => Spanish ? "Registros (*.log)|*.log|Todos los archivos (*.*)|*.*" : "Logs (*.log)|*.log|All files (*.*)|*.*";
+        public static string ForeignPuttySession => Spanish
+            ? "Esta sesión usa la sesión guardada de PuTTY \"{0}\". Sus ajustes de terminal y proxy se cambian allí."
+            : "This session uses the PuTTY saved session \"{0}\". Its terminal and proxy settings are changed there.";
+        public static string Proxy => Spanish ? "Proxy" : "Proxy";
+        public static string ProxyNone => Spanish ? "Sin proxy" : "No proxy";
+        public static string ProxyHost => Spanish ? "Servidor proxy" : "Proxy host";
+        public static string ProxyPort => Spanish ? "Puerto del proxy" : "Proxy port";
+        public static string ProxyUser => Spanish ? "Usuario del proxy" : "Proxy login";
+        public static string TabColor => Spanish ? "Color de la pestaña" : "Tab colour";
+        public static string Choose => Spanish ? "Elegir…" : "Choose…";
+        public static string Clear => Spanish ? "Quitar" : "Clear";
+        public static string ConnectAs => Spanish ? "Conectar como…" : "Connect as…";
+        public static string ConnectAsTitle => Spanish ? "Conectar a {0} como…" : "Connect to {0} as…";
+        public static string Connect => Spanish ? "Conectar" : "Connect";
+        public static string SaveAsDefaults => Spanish ? "Guardar estos ajustes como predeterminados" : "Save these settings as default presets";
+        public static string CopySettings => Spanish ? "Copiar ajustes de la sesión" : "Copy session settings";
+        public static string PasteSettings => Spanish ? "Pegar ajustes de la sesión" : "Paste session settings";
+
         // Tree menu and ping
         public static string EditSession => Spanish ? "Editar sesión…" : "Edit session…";
         public static string PingHost => Spanish ? "Hacer ping al servidor" : "Ping host";

@@ -30,6 +30,8 @@ namespace mRemoteNG.Config.Putty
             List<string> sessionNames = new();
             foreach (string sessionName in sessionsKey.GetSubKeyNames())
             {
+                // Freeterm keeps per-session terminal settings as PuTTY sessions; they are not connections.
+                if (UI.Freeterm.PuttyTerminalSettings.IsFreetermSession(sessionName)) continue;
                 sessionNames.Add(raw ? sessionName
                                      : WebUtility.UrlDecode(sessionName.Replace("+", "%2B")));
             }

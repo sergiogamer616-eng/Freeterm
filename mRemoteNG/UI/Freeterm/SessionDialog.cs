@@ -31,6 +31,7 @@ namespace mRemoteNG.UI.Freeterm
             new("Browser", ProtocolType.HTTPS, ""),
             new("Rlogin", ProtocolType.Rlogin, ""),
             new("Raw", ProtocolType.RAW, ""),
+            new("Shell", ProtocolType.Terminal, "\uE7C4"),
         };
 
         private readonly ConnectionInfo _connection;
@@ -56,6 +57,29 @@ namespace mRemoteNG.UI.Freeterm
         private readonly TextBox _txtExtra = new();
 
         private readonly ComboBox _cboJump = new();
+        private readonly ComboBox _cboProxyType = new();
+        private readonly TextBox _txtProxyHost = new();
+        private readonly NumericUpDown _numProxyPort = new();
+        private readonly TextBox _txtProxyUser = new();
+
+        private readonly Button _btnFont = new();
+        private readonly Button _btnForeground = new();
+        private readonly Button _btnBackground = new();
+        private readonly Label _lblPreview = new();
+        private readonly ComboBox _cboTerminalType = new();
+        private readonly CheckBox _chkBackspace = new();
+        private readonly CheckBox _chkLog = new();
+        private readonly TextBox _txtLog = new();
+        private readonly Button _btnBrowseLog = new();
+        private readonly Label _lblForeignSession = new();
+        private readonly Button _btnTabColor = new();
+        private readonly Button _btnTabColorClear = new();
+
+        private readonly PuttySessionStore _puttyStore = new();
+        private PuttyTerminalSettings _terminal = new();
+        private bool _terminalManaged = true;
+        private string _tabColor = string.Empty;
+        private Button _hdrTerminal;
 
         private readonly TextBox _txtName = new();
         private readonly ComboBox _cboIcon = new();
@@ -92,7 +116,7 @@ namespace mRemoteNG.UI.Freeterm
             MinimizeBox = false;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(824, 540);
+            ClientSize = new Size(900, 580);
             Padding = new Padding(16);
             BackColor = _palette.Back;
             ForeColor = _palette.Text;
@@ -140,6 +164,7 @@ namespace mRemoteNG.UI.Freeterm
             root.Controls.Add(_tabHost, 0, 3);
 
             _hdrSsh = AddTab(FreetermStrings.TabSsh, BuildSshPage());
+            _hdrTerminal = AddTab(FreetermStrings.TabTerminal, BuildTerminalPage());
             _hdrNetwork = AddTab(FreetermStrings.TabNetwork, BuildNetworkPage());
             _hdrBookmark = AddTab(FreetermStrings.TabBookmark, BuildBookmarkPage());
 
@@ -308,8 +333,94 @@ namespace mRemoteNG.UI.Freeterm
                 AutoSize = true,
                 MaximumSize = new Size(520, 0),
                 ForeColor = _palette.Muted,
+                Margin = new Padding(0, 0, 0, 14),
             });
+
+            _cboProxyType.DropDownStyle = ComboBoxStyle.DropDownList;
+            _cboProxyType.Items.AddRange(new object[] { FreetermStrings.ProxyNone, "SOCKS 4", "SOCKS 5", "HTTP" });
+            _cboProxyType.SelectedIndexChanged += (_, _) => UpdateProxyEnabled();
+            _numProxyPort.Minimum = 1;
+            _numProxyPort.Maximum = 65535;
+            AddRow(grid, FreetermStrings.Proxy, Input(_cboProxyType));
+            AddRow(grid, FreetermStrings.ProxyHost, Input(_txtProxyHost));
+            AddRow(grid, FreetermStrings.ProxyPort, Input(_numProxyPort));
+            AddRow(grid, FreetermStrings.ProxyUser, Input(_txtProxyUser));
             return Page(grid);
+        }
+
+        private Panel BuildTerminalPage()
+        {
+            TableLayoutPanel grid = PageGrid();
+
+            _lblForeignSession.AutoSize = true;
+            _lblForeignSession.MaximumSize = new Size(640, 0);
+            _lblForeignSession.ForeColor = _palette.Muted;
+            _lblForeignSession.Margin = new Padding(0, 0, 0, 10);
+            _lblForeignSession.Visible = false;
+            AddRow(grid, null, _lblForeignSession);
+
+            ConfigureInlineButton(_btnFont);
+            _btnFont.Click += (_, _) => ChooseFont();
+            AddRow(grid, FreetermStrings.Font, _btnFont);
+
+            FlowLayoutPanel colours = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0) };
+            ConfigureInlineButton(_btnForeground);
+            ConfigureInlineButton(_btnBackground);
+            _btnForeground.Text = FreetermStrings.TextColor;
+            _btnBackground.Text = FreetermStrings.BackgroundColor;
+            _btnForeground.Click += (_, _) => ChooseColour(foreground: true);
+            _btnBackground.Click += (_, _) => ChooseColour(foreground: false);
+            colours.Controls.Add(_btnForeground);
+            colours.Controls.Add(_btnBackground);
+            AddRow(grid, null, colours);
+
+            _lblPreview.AutoSize = false;
+            _lblPreview.Size = new Size(420, 44);
+            _lblPreview.TextAlign = ContentAlignment.MiddleLeft;
+            _lblPreview.Padding = new Padding(8, 0, 0, 0);
+            _lblPreview.Margin = new Padding(0, 0, 0, 10);
+            _lblPreview.Text = "user@server:~$ ls -la";
+            AddRow(grid, FreetermStrings.Preview, _lblPreview);
+
+            _cboTerminalType.DropDownStyle = ComboBoxStyle.DropDown;
+            _cboTerminalType.Items.AddRange(new object[] { "xterm", "xterm-256color", "vt100", "vt220", "linux", "putty" });
+            AddRow(grid, FreetermStrings.TerminalType, Input(_cboTerminalType));
+
+            _chkBackspace.Text = FreetermStrings.BackspaceCtrlH;
+            _chkBackspace.AutoSize = true;
+            _chkBackspace.ForeColor = _palette.Text;
+            _chkBackspace.Margin = new Padding(0, 0, 0, 8);
+            AddRow(grid, null, _chkBackspace);
+
+            _chkLog.Text = FreetermStrings.LogToFile;
+            _chkLog.AutoSize = true;
+            _chkLog.ForeColor = _palette.Text;
+            _chkLog.Margin = new Padding(0, 0, 0, 4);
+            _chkLog.CheckedChanged += (_, _) => UpdateLogEnabled();
+            AddRow(grid, null, _chkLog);
+
+            TableLayoutPanel logRow = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, ColumnCount = 2, Margin = new Padding(0) };
+            logRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            logRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            _btnBrowseLog.Text = FreetermStrings.Browse;
+            _btnBrowseLog.AutoSize = true;
+            _btnBrowseLog.Margin = new Padding(6, 0, 0, 6);
+            _palette.StyleButton(_btnBrowseLog);
+            _btnBrowseLog.Click += (_, _) => BrowseLog();
+            logRow.Controls.Add(Input(_txtLog), 0, 0);
+            logRow.Controls.Add(_btnBrowseLog, 1, 0);
+            AddRow(grid, null, logRow);
+
+            return Page(grid);
+        }
+
+        private void ConfigureInlineButton(Button button)
+        {
+            button.AutoSize = true;
+            button.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            button.Padding = new Padding(10, 3, 10, 3);
+            button.Margin = new Padding(0, 0, 8, 8);
+            _palette.StyleButton(button);
         }
 
         private Panel BuildBookmarkPage()
@@ -320,6 +431,17 @@ namespace mRemoteNG.UI.Freeterm
             AddRow(grid, FreetermStrings.Icon, Input(_cboIcon));
             AddRow(grid, FreetermStrings.Panel, Input(_txtPanel));
             AddRow(grid, FreetermStrings.Comments, Input(_txtComments));
+
+            FlowLayoutPanel tabColour = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0) };
+            ConfigureInlineButton(_btnTabColor);
+            ConfigureInlineButton(_btnTabColorClear);
+            _btnTabColor.Text = FreetermStrings.Choose;
+            _btnTabColorClear.Text = FreetermStrings.Clear;
+            _btnTabColor.Click += (_, _) => ChooseTabColour();
+            _btnTabColorClear.Click += (_, _) => { _tabColor = string.Empty; UpdateTabColourButton(); };
+            tabColour.Controls.Add(_btnTabColor);
+            tabColour.Controls.Add(_btnTabColorClear);
+            AddRow(grid, FreetermStrings.TabColor, tabColour);
             return Page(grid);
         }
 
@@ -478,6 +600,43 @@ namespace mRemoteNG.UI.Freeterm
                 if (currentIcon.Length > 0) _cboIcon.SelectedItem = currentIcon;
                 _initialIcon = currentIcon;
                 _txtPanel.Text = connection.Panel ?? string.Empty;
+                _tabColor = connection.TabColor ?? string.Empty;
+                UpdateTabColourButton();
+
+                // Terminal and proxy settings live in a PuTTY saved session. Freeterm manages its own
+                // ("Freeterm-<id>") and leaves alone one the user picked by hand.
+                string puttySession = connection.PuttySession ?? string.Empty;
+                _terminalManaged = puttySession.Length == 0 ||
+                                   puttySession.Equals("Default Settings", StringComparison.OrdinalIgnoreCase) ||
+                                   PuttyTerminalSettings.IsFreetermSession(puttySession);
+                try
+                {
+                    if (PuttyTerminalSettings.IsFreetermSession(puttySession)) _terminal = _puttyStore.Load(puttySession);
+                }
+                catch (Exception ex)
+                {
+                    Runtime.MessageCollector.AddExceptionStackTrace("Session dialog: reading the terminal settings failed.", ex);
+                }
+
+                if (!_terminalManaged)
+                {
+                    _lblForeignSession.Text = string.Format(FreetermStrings.ForeignPuttySession, puttySession);
+                    _lblForeignSession.Visible = true;
+                }
+
+                _cboTerminalType.Text = _terminal.TerminalType;
+                _chkBackspace.Checked = _terminal.BackspaceSendsCtrlH;
+                _chkLog.Checked = _terminal.LogToFile;
+                _txtLog.Text = _terminal.LogFile;
+                _cboProxyType.SelectedIndex = (int)_terminal.ProxyType;
+                _txtProxyHost.Text = _terminal.ProxyHost;
+                _numProxyPort.Value = Math.Clamp(_terminal.ProxyPort, 1, 65535);
+                _txtProxyUser.Text = _terminal.ProxyUser;
+                UpdateTerminalPreview();
+                UpdateLogEnabled();
+                UpdateProxyEnabled();
+                foreach (Control control in new Control[] { _btnFont, _btnForeground, _btnBackground, _cboTerminalType, _chkBackspace, _chkLog, _txtLog, _btnBrowseLog, _cboProxyType, _txtProxyHost, _numProxyPort, _txtProxyUser })
+                    if (!_terminalManaged) control.Enabled = false;
                 _txtComments.Text = connection.Description ?? string.Empty;
 
                 RadioButton match = _typeButtons.FirstOrDefault(button => ((SessionType)button.Tag).Protocol == _protocol)
@@ -515,19 +674,23 @@ namespace mRemoteNG.UI.Freeterm
         private void ApplyTypeToFields()
         {
             bool ssh = _protocol is ProtocolType.SSH2 or ProtocolType.SSH1;
-            bool local = _protocol is ProtocolType.WSL or ProtocolType.PowerShell;
+            bool local = _protocol is ProtocolType.WSL or ProtocolType.PowerShell or ProtocolType.Terminal;
 
             _lblHost.Text = _protocol == ProtocolType.WSL ? FreetermStrings.Distribution : FreetermStrings.Host;
             _numPort.Enabled = !local;
             _lblPort.Enabled = !local;
             _txtPassword.Enabled = _protocol != ProtocolType.WSL;
 
+            bool putty = IsPuttyProtocol(_protocol);
             _hdrSsh.Visible = ssh;
-            _hdrNetwork.Visible = ssh;
+            _hdrTerminal.Visible = putty;
+            _hdrNetwork.Visible = putty;
+            _cboJump.Enabled = ssh;
             // Control.Visible reads false until the form is shown, so the selection is tracked here.
-            bool selectedIsSshOnly = _selectedHeader == _hdrSsh || _selectedHeader == _hdrNetwork;
-            if (_selectedHeader == null || (selectedIsSshOnly && !ssh))
-                SelectTab(ssh ? _hdrSsh : _hdrBookmark);
+            bool selectedGone = (_selectedHeader == _hdrSsh && !ssh) ||
+                                ((_selectedHeader == _hdrTerminal || _selectedHeader == _hdrNetwork) && !putty);
+            if (_selectedHeader == null || selectedGone)
+                SelectTab(ssh ? _hdrSsh : putty ? _hdrTerminal : _hdrBookmark);
 
             ClearError();
         }
@@ -544,6 +707,90 @@ namespace mRemoteNG.UI.Freeterm
             ProtocolType.HTTPS => 443,
             _ => 22,
         };
+
+        private static bool IsPuttyProtocol(ProtocolType protocol) =>
+            protocol is ProtocolType.SSH1 or ProtocolType.SSH2 or ProtocolType.Telnet or ProtocolType.Rlogin or ProtocolType.RAW;
+
+        private void ChooseFont()
+        {
+            using FontDialog dialog = new() { FixedPitchOnly = true, ShowEffects = false, AllowVerticalFonts = false };
+            try { dialog.Font = new Font(_terminal.FontName, _terminal.FontSize, FontStyle.Regular, GraphicsUnit.Point); }
+            catch (Exception) { /* an unknown font just means the dialog opens on its default */ }
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            _terminal.FontName = dialog.Font.Name;
+            _terminal.FontSize = Math.Clamp((int)Math.Round(dialog.Font.SizeInPoints), 6, 72);
+            UpdateTerminalPreview();
+        }
+
+        private void ChooseColour(bool foreground)
+        {
+            using ColorDialog dialog = new() { FullOpen = true, Color = foreground ? _terminal.Foreground : _terminal.Background };
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            if (foreground) _terminal.Foreground = dialog.Color;
+            else _terminal.Background = dialog.Color;
+            UpdateTerminalPreview();
+        }
+
+        private void UpdateTerminalPreview()
+        {
+            _btnFont.Text = $"{_terminal.FontName}, {_terminal.FontSize} pt";
+            _lblPreview.BackColor = _terminal.Background;
+            _lblPreview.ForeColor = _terminal.Foreground;
+            try { _lblPreview.Font = new Font(_terminal.FontName, _terminal.FontSize, FontStyle.Regular, GraphicsUnit.Point); }
+            catch (Exception) { /* keep the previous preview font */ }
+        }
+
+        private void UpdateLogEnabled()
+        {
+            bool enabled = _terminalManaged && _chkLog.Checked;
+            _txtLog.Enabled = enabled;
+            _btnBrowseLog.Enabled = enabled;
+        }
+
+        private void UpdateProxyEnabled()
+        {
+            bool enabled = _terminalManaged && _cboProxyType.SelectedIndex > 0;
+            _txtProxyHost.Enabled = enabled;
+            _numProxyPort.Enabled = enabled;
+            _txtProxyUser.Enabled = enabled;
+        }
+
+        private void BrowseLog()
+        {
+            using SaveFileDialog dialog = new() { Filter = FreetermStrings.LogFiles, OverwritePrompt = false };
+            if (dialog.ShowDialog(this) == DialogResult.OK) _txtLog.Text = dialog.FileName;
+        }
+
+        private void ChooseTabColour()
+        {
+            using ColorDialog dialog = new() { FullOpen = true };
+            try { if (_tabColor.Length > 0) dialog.Color = ColorTranslator.FromHtml(_tabColor); }
+            catch (Exception) { /* an unreadable stored colour just means no starting colour */ }
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            _tabColor = ColorTranslator.ToHtml(Color.FromArgb(dialog.Color.R, dialog.Color.G, dialog.Color.B));
+            UpdateTabColourButton();
+        }
+
+        private void UpdateTabColourButton()
+        {
+            Color? colour = null;
+            try { if (_tabColor.Length > 0) colour = ColorTranslator.FromHtml(_tabColor); }
+            catch (Exception) { /* shown as "no colour" */ }
+
+            if (colour.HasValue)
+            {
+                _btnTabColor.BackColor = colour.Value;
+                _btnTabColor.ForeColor = colour.Value.GetBrightness() < 0.55f ? Color.White : Color.Black;
+                _btnTabColor.Text = _tabColor;
+            }
+            else
+            {
+                _palette.StyleButton(_btnTabColor);
+                _btnTabColor.Text = FreetermStrings.Choose;
+            }
+
+            _btnTabColorClear.Enabled = colour.HasValue;
+        }
 
         private static string IconFor(ProtocolType protocol) => protocol switch
         {
@@ -585,7 +832,7 @@ namespace mRemoteNG.UI.Freeterm
         private void Accept()
         {
             string host = _txtHost.Text.Trim();
-            bool hostOptional = _protocol is ProtocolType.WSL or ProtocolType.PowerShell;
+            bool hostOptional = _protocol is ProtocolType.WSL or ProtocolType.PowerShell or ProtocolType.Terminal;
             if (host.Length == 0 && !hostOptional)
             {
                 _lblError.Text = FreetermStrings.HostRequired;
@@ -621,6 +868,35 @@ namespace mRemoteNG.UI.Freeterm
                 string jump = _cboJump.Text.Trim();
                 _connection.SSHTunnelConnectionName = jump == FreetermStrings.None ? string.Empty : jump;
             }
+
+            if (IsPuttyProtocol(_protocol) && _terminalManaged)
+            {
+                _terminal.TerminalType = _cboTerminalType.Text.Trim();
+                _terminal.BackspaceSendsCtrlH = _chkBackspace.Checked;
+                _terminal.LogToFile = _chkLog.Checked && _txtLog.Text.Trim().Length > 0;
+                _terminal.LogFile = _txtLog.Text.Trim();
+                _terminal.ProxyType = (TerminalProxyType)Math.Max(0, _cboProxyType.SelectedIndex);
+                _terminal.ProxyHost = _txtProxyHost.Text.Trim();
+                _terminal.ProxyPort = (int)_numProxyPort.Value;
+                _terminal.ProxyUser = _txtProxyUser.Text.Trim();
+
+                // Only sessions that changed something get a PuTTY saved session of their own.
+                string ownSession = PuttyTerminalSettings.SessionNameFor(_connection.ConstantID);
+                try
+                {
+                    if (!_terminal.IsDefault() || _puttyStore.Exists(ownSession))
+                    {
+                        _puttyStore.Save(ownSession, _terminal);
+                        _connection.PuttySession = ownSession;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Runtime.MessageCollector.AddExceptionStackTrace("Session dialog: saving the terminal settings failed.", ex);
+                }
+            }
+
+            _connection.TabColor = _tabColor;
 
             string chosenIcon = _cboIcon.SelectedItem as string ?? string.Empty;
             // A new session whose icon was left alone gets the icon of its type.

@@ -129,6 +129,8 @@ $dialog = $desktop.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
 if ($null -eq $dialog) {
     Log "session dialog NOT FOUND"; $failures++
 } else {
+    if (-not (Click-Element $dialog 'Terminal')) { $failures++ }
+    Save-Screen '05a-session-dialog-terminal'
     if (-not (Click-Element $dialog 'Network')) { $failures++ }
     Save-Screen '05b-session-dialog-network'
     if (-not (Click-Element $dialog 'Bookmark')) { $failures++ }
