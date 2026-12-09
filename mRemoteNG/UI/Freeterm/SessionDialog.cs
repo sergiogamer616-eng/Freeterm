@@ -92,7 +92,7 @@ namespace mRemoteNG.UI.Freeterm
             MinimizeBox = false;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(760, 520);
+            ClientSize = new Size(824, 540);
             Padding = new Padding(16);
             BackColor = _palette.Back;
             ForeColor = _palette.Text;
@@ -174,7 +174,7 @@ namespace mRemoteNG.UI.Freeterm
             {
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                WrapContents = true,
+                WrapContents = false,
                 Margin = new Padding(0),
             };
 
@@ -193,7 +193,7 @@ namespace mRemoteNG.UI.Freeterm
                     TextAlign = ContentAlignment.BottomCenter,
                     ImageAlign = ContentAlignment.TopCenter,
                     Size = new Size(84, 60),
-                    Margin = new Padding(0, 0, 4, 4),
+                    Margin = new Padding(0, 0, 2, 2),
                     Tag = type,
                     BackColor = _palette.Back,
                     ForeColor = _palette.Text,
@@ -218,17 +218,18 @@ namespace mRemoteNG.UI.Freeterm
 
         private Control BuildBasicRow()
         {
+            // Fixed row heights: an auto-sized grid here left a band of empty space under the inputs.
             TableLayoutPanel grid = new()
             {
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                AutoSize = false,
                 Dock = DockStyle.Top,
+                Height = 58,
                 ColumnCount = 4,
                 RowCount = 2,
                 Margin = new Padding(0, 10, 0, 0),
             };
-            grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
+            grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22));
