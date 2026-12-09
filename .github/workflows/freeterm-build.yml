@@ -1,0 +1,107 @@
+name: Freeterm build
+
+# Builds a ready-to-run x64 Freeterm (self-contained, no .NET install needed)
+# on every push and offers it as a downloadable artifact.
+on:
+  push:
+    branches:
+      - 'freeterm/**'
+      - 'freeterm-main'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: freeterm-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2025-vs2026
+    env:
+      PLATFORM: x64
+      ARCH: x64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install .NET 11 SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Set up MSBuild
+        uses: microsoft/setup-msbuild@v3
+        with:
+          msbuild-architecture: x64
+
+      - name: Resolve MSBuild environment
+        shell: pwsh
+        run: |
+          $msbuild = (Get-Command msbuild -ErrorAction Stop).Source
+          $dotnetPath = (Get-Command dotnet -ErrorAction Stop).Source
+          $dotnetRoot = Split-Path $dotnetPath -Parent
+          $sdkBasePathLine = (& dotnet --info) | Select-String -Pattern '^\s*Base Path:\s*(.+)$' | Select-Object -First 1
+          if ($null -eq $sdkBasePathLine) { throw "Unable to determine the .NET SDK base path" }
+          $msbuildSdksPath = Join-Path $sdkBasePathLine.Matches[0].Groups[1].Value.Trim() "Sdks"
+
+          "MSBUILD_EXE=$msbuild" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "MSBuildSDKsPath=$msbuildSdksPath" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "DOTNET_MSBUILD_SDK_RESOLVER_CLI_DIR=$dotnetRoot" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "DOTNET_ROOT=$dotnetRoot" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Transform T4 templates
+        shell: pwsh
+        run: |
+          dotnet tool install --global dotnet-t4
+          $env:PATH += ";$env:USERPROFILE\.dotnet\tools"
+          $ttFile = "$env:GITHUB_WORKSPACE\mRemoteNG\Properties\AssemblyInfo.tt"
+          $interopDll = "$env:GITHUB_WORKSPACE\mRemoteNG\libs\Microsoft.VisualStudio.Interop.dll"
+          t4 $ttFile -P platformType=$env:PLATFORM -r:"$interopDll"
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-freeterm-nuget-${{ hashFiles('**/*.csproj', 'Directory.Packages.props') }}
+          restore-keys: |
+            ${{ runner.os }}-freeterm-nuget-
+
+      - name: Restore
+        shell: pwsh
+        run: |
+          dotnet restore "$env:GITHUB_WORKSPACE\mRemoteNG\mRemoteNG.csproj" -p:Configuration="Release Self-Contained" -p:Platform=$env:PLATFORM -p:SelfContained=true -p:RuntimeIdentifier=win-$env:ARCH -p:PublishReadyToRun=true
+
+      - name: Build app (self-contained)
+        shell: pwsh
+        run: |
+          $out = "$env:GITHUB_WORKSPACE\mRemoteNG\bin\$env:PLATFORM\$env:ARCH\Release"
+          & "$env:MSBUILD_EXE" "$env:GITHUB_WORKSPACE\mRemoteNG\mRemoteNG.csproj" /p:Configuration="Release Self-Contained" /p:Platform=$env:PLATFORM /p:MSBuildEnableWorkloadResolver=false /verbosity:minimal /p:SelfContained=true /p:RuntimeIdentifier=win-$env:ARCH /p:PublishDir="$out"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "APP_DIR=$out" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      # Plugins are optional: a plugin build failure must not block the app download.
+      - name: Build plugins
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          & "$env:MSBUILD_EXE" "$env:GITHUB_WORKSPACE\mRemoteNG.Plugins.sln" -restore /p:Configuration=Release /p:Platform=$env:PLATFORM /p:MSBuildEnableWorkloadResolver=false /verbosity:minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $pluginDir = Join-Path $env:APP_DIR "Plugins"
+          New-Item -ItemType Directory -Force -Path $pluginDir | Out-Null
+          Get-ChildItem -Path "$env:GITHUB_WORKSPACE" -Directory -Filter "mRemoteNG.Plugins.*" |
+            Where-Object { $_.Name -notlike "*.Tests" } |
+            ForEach-Object {
+              Get-ChildItem -Path (Join-Path $_.FullName "bin") -Recurse -Filter "mRp.*.dll" -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -ne "mRp.Contracts.dll" -and $_.FullName -like "*\Release\*" } |
+                ForEach-Object { Copy-Item $_.FullName $pluginDir -Force; Write-Host "Plugin: $($_.Name)" }
+            }
+
+      - name: Upload Freeterm
+        uses: actions/upload-artifact@v7
+        with:
+          name: Freeterm-x64-${{ github.sha }}
+          path: ${{ env.APP_DIR }}
+          retention-days: 14
+          if-no-files-found: error
