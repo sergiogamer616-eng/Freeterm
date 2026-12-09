@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # needed to publish the test build as a pre-release
 
 concurrency:
   group: freeterm-build-${{ github.ref }}
@@ -105,3 +105,22 @@ jobs:
           path: ${{ env.APP_DIR }}
           retention-days: 14
           if-no-files-found: error
+
+      # Also publish the build as a fixed-name pre-release so it can be fetched
+      # without signing in: .../releases/download/pruebas/Freeterm-x64.zip
+      - name: Publish test build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Compress-Archive -Path "$env:APP_DIR\*" -DestinationPath Freeterm-x64.zip -Force
+          $notes = "Automatic test build of branch $env:GITHUB_REF_NAME, commit $env:GITHUB_SHA. Not a stable release."
+          gh release view pruebas -R $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create pruebas -R $env:GITHUB_REPOSITORY --prerelease --title "Freeterm test build" --notes $notes --target $env:GITHUB_SHA
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          gh release upload pruebas Freeterm-x64.zip -R $env:GITHUB_REPOSITORY --clobber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release edit pruebas -R $env:GITHUB_REPOSITORY --notes $notes
+
