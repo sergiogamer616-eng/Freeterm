@@ -819,8 +819,9 @@ namespace mRemoteNG.UI.Freeterm
         private void UpdateKeyHint()
         {
             string key = _txtKey.Text.Trim().Trim('"');
-            bool wrongFormat = key.Length > 0 && !key.EndsWith(".ppk", StringComparison.OrdinalIgnoreCase);
-            _lblKeyHint.ForeColor = wrongFormat ? _palette.Danger : _palette.Muted;
+            // The only thing worth flagging while typing is a path that does not exist.
+            bool missing = key.Length > 0 && !System.IO.File.Exists(Environment.ExpandEnvironmentVariables(key));
+            _lblKeyHint.ForeColor = missing ? _palette.Danger : _palette.Muted;
         }
 
         private void ClearError()

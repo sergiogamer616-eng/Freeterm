@@ -59,13 +59,12 @@ public class MobaXtermSessionsDeserializerTests
     }
 
     [Test]
-    public void NonPpkKeyIsNotedButNotPassedToPutty()
+    public void NonPpkKeyIsKeptAsTheKeyOptionWithItsPlaceholderExpanded()
     {
         ConnectionInfo session = Session("db01");
-        Assert.That(session.SSHOptions, Is.Empty.Or.Null);
-        Assert.That(session.Description, Does.StartWith("Private key: "));
-        Assert.That(session.Description, Does.EndWith("\\keys\\id_ed25519"));
-        Assert.That(session.Description, Does.Not.Contain("_MyDocuments_"));
+        Assert.That(session.SSHOptions, Does.StartWith("-i \""));
+        Assert.That(session.SSHOptions, Does.EndWith("\\keys\\id_ed25519\""));
+        Assert.That(session.SSHOptions, Does.Not.Contain("_MyDocuments_"));
     }
 
     [Test]

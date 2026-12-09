@@ -603,7 +603,8 @@ namespace mRemoteNG.Connection.Protocol
                 // add additional SSH options, f.e. tunnel or noshell parameters that may be specified for the the connnection
                 if (!string.IsNullOrEmpty(InterfaceControl.Info.SSHOptions))
                 {
-                    AddArgumentString(arguments, InterfaceControl.Info.SSHOptions);
+                    // PuTTY only loads .ppk keys: a PEM or OpenSSH key given with -i is converted first.
+                    AddArgumentString(arguments, mRemoteNG.Freeterm.SshKeyOptions.WithUsableKey(InterfaceControl.Info.SSHOptions));
                     PuttyProcess.StartInfo.Arguments = arguments.ToString();
                 }
 

@@ -141,10 +141,8 @@ namespace mRemoteNG.Config.Serializers.MiscSerializers
                     string keyPath = ExpandPlaceholders(Field(fields, SshPrivateKeyField));
                     if (keyPath.Length > 0)
                     {
-                        connection.Description = "Private key: " + keyPath;
-                        // The embedded terminal is PuTTY, which only loads .ppk keys from the command line.
-                        if (keyPath.EndsWith(".ppk", StringComparison.OrdinalIgnoreCase))
-                            connection.SSHOptions = "-i \"" + keyPath + "\"";
+                        // PEM and OpenSSH keys are converted for the embedded terminal when connecting.
+                        connection.SSHOptions = "-i \"" + keyPath + "\"";
                     }
 
                     if (type == TypeSftp)

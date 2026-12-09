@@ -48,8 +48,8 @@ namespace mRemoteNG.UI.Freeterm
         public static string PrivateKey => Spanish ? "Clave privada" : "Private key";
         public static string Browse => Spanish ? "Examinar…" : "Browse…";
         public static string PrivateKeyHint => Spanish
-            ? "El terminal integrado (PuTTY) solo carga claves .ppk. Convierte las .pem u OpenSSH con PuTTYgen."
-            : "The embedded terminal (PuTTY) only loads .ppk keys. Convert .pem or OpenSSH keys with PuTTYgen.";
+            ? "Admite claves .pem, OpenSSH y .ppk (RSA, ECDSA y Ed25519). Las que no son .ppk se convierten solas al conectar; el archivo original no se toca."
+            : "Accepts .pem, OpenSSH and .ppk keys (RSA, ECDSA and Ed25519). Those that are not .ppk are converted on connect; the original file is not changed.";
         public static string ExtraSshOptions => Spanish ? "Otras opciones SSH" : "Other SSH options";
         public static string JumpHost => Spanish ? "Pasarela SSH (host de salto)" : "SSH gateway (jump host)";
         public static string JumpHostHint => Spanish
@@ -63,7 +63,7 @@ namespace mRemoteNG.UI.Freeterm
         public static string Ok => Spanish ? "Aceptar" : "OK";
         public static string Cancel => Spanish ? "Cancelar" : "Cancel";
         public static string HostRequired => Spanish ? "Escribe el servidor al que conectar." : "Enter the host to connect to.";
-        public static string KeyFiles => Spanish ? "Claves de PuTTY (*.ppk)|*.ppk|Todos los archivos (*.*)|*.*" : "PuTTY keys (*.ppk)|*.ppk|All files (*.*)|*.*";
+        public static string KeyFiles => Spanish ? "Todos los archivos (*.*)|*.*|Claves PEM (*.pem)|*.pem|Claves de PuTTY (*.ppk)|*.ppk" : "All files (*.*)|*.*|PEM keys (*.pem)|*.pem|PuTTY keys (*.ppk)|*.ppk";
 
         public static string TabTerminal => Spanish ? "Terminal" : "Terminal";
         public static string Font => Spanish ? "Fuente" : "Font";
