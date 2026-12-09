@@ -26,7 +26,7 @@ namespace mRemoteNG.App
                     openFileDialog.Multiselect = true;
 
                     List<string> fileTypes = new();
-                    fileTypes.AddRange(new[] {Language.FilterAllImportable, "*.xml;*.rdp;*.rdg;*.dat;*.csv;*.rtsz"});
+                    fileTypes.AddRange(new[] {Language.FilterAllImportable, "*.xml;*.rdp;*.rdg;*.dat;*.csv;*.rtsz;*.mxtsessions"});
                     fileTypes.AddRange(new[] {Language.FiltermRemoteXML, "*.xml"});
                     fileTypes.AddRange(new[] {Language.FiltermRemoteCSV, "*.csv"});
                     fileTypes.AddRange(new[] {Language.FilterRDP, "*.rdp"});
@@ -35,6 +35,7 @@ namespace mRemoteNG.App
                     fileTypes.AddRange(new[] {Language.FilterAll, "*.*"});
                     fileTypes.AddRange(new[] { Language.FilterSecureCRT, "*.crt" });
                     fileTypes.AddRange(new[] { Language.FilterRoyalTs, "*.rtsz" });
+                    fileTypes.AddRange(new[] { "MobaXterm sessions (*.mxtsessions)", "*.mxtsessions" });
 
                     openFileDialog.Filter = string.Join("|", fileTypes.ToArray());
 
@@ -180,6 +181,8 @@ namespace mRemoteNG.App
                     return new SecureCRTImporter();
                 case ".rtsz":
                     return new RoyalTsImporter();
+                case ".mxtsessions":
+                    return new MobaXtermSessionsImporter();
                 default:
                     throw new FileFormatException("Unrecognized file format.");
             }

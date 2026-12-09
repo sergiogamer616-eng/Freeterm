@@ -147,3 +147,12 @@ jobs:
             gh release upload pruebas ui-smoke.zip -R $env:GITHUB_REPOSITORY --clobber
           }
 
+
+      # Unit tests for Freeterm's own code. Kept last and non-blocking: the upstream test
+      # project is large and its build must not hold back a download.
+      - name: Freeterm unit tests
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          dotnet test "$env:GITHUB_WORKSPACE\mRemoteNGTests\mRemoteNGTests.csproj" -c Release -p:Platform=$env:PLATFORM --filter "FullyQualifiedName~MobaXterm|FullyQualifiedName~Freeterm" --logger "console;verbosity=normal"
+          exit $LASTEXITCODE
