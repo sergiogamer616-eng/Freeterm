@@ -141,11 +141,13 @@ namespace mRemoteNG.UI.Forms
         //Added theming support
         private readonly ToolStripRenderer _toolStripProfessionalRenderer = new ToolStripProfessionalRenderer();
         private readonly FreetermToolbar _freetermToolbar;
+        private mRemoteNG.UI.Freeterm.HomeWindow _homeWindow;
 
         private FrmMain()
         {
             _showFullPathInTitle = Properties.OptionsAppearancePage.Default.ShowCompleteConsPathInTitle;
             InitializeComponent();
+            Icon = Properties.Resources.mRemoteNG_Icon;
 
             // Freeterm's large-button toolbar sits between the menu and the docking area.
             // It is added behind pnlDock in z-order so it docks to the top first.
@@ -283,6 +285,7 @@ namespace mRemoteNG.UI.Forms
                 SetLayout();
 
             ShowHidePanelTabs();
+            ShowHome();
 
             Runtime.ConnectionsService.ConnectionsLoaded += ConnectionsServiceOnConnectionsLoaded;
             Runtime.ConnectionsService.ConnectionsSaved += ConnectionsServiceOnConnectionsSaved;
@@ -344,6 +347,7 @@ namespace mRemoteNG.UI.Forms
             toolsMenu.ApplyLanguage();
             helpMenu.ApplyLanguage();
             _freetermToolbar?.ApplyLanguage();
+            if (_homeWindow != null && !_homeWindow.IsDisposed) _homeWindow.ApplyLanguage();
         }
 
         internal void RefreshUiLanguage()
@@ -947,7 +951,8 @@ namespace mRemoteNG.UI.Forms
 
             AppWindows.TreeForm.Show(pnlDock, DockState.DockLeft);
             AppWindows.ConfigForm.Show(pnlDock, DockState.DockLeft);
-            AppWindows.ConfigForm.Activate();
+            // Saved sessions are what a user looks for first, so that tab is the one in front.
+            AppWindows.TreeForm.Activate();
             AppWindows.ErrorsForm.Show(pnlDock, DockState.DockBottomAutoHide);
             viewMenu._mMenViewErrorsAndInfos.Checked = true;
 
@@ -1060,6 +1065,28 @@ namespace mRemoteNG.UI.Forms
         }
 
         internal void ToggleMultiSshToolbar() => viewMenu._mMenViewMultiSshToolbar.PerformClick();
+
+        /// <summary>Shows Freeterm's start tab in the general panel, creating it on first use.</summary>
+        internal void ShowHome()
+        {
+            try
+            {
+                if (_homeWindow == null || _homeWindow.IsDisposed)
+                {
+                    _homeWindow = new mRemoteNG.UI.Freeterm.HomeWindow();
+                    _homeWindow.NewSessionRequested += (_, _) => _freetermToolbar.NewSession();
+                    _homeWindow.ShowSessionsRequested += (_, _) => _freetermToolbar.ShowSessions();
+                    _homeWindow.SettingsRequested += (_, _) => AppWindows.Show(WindowType.Options);
+                }
+
+                ConnectionWindow generalPanel = GetOrCreateGeneralPanel();
+                _homeWindow.Show(generalPanel.connDock, DockState.Document);
+            }
+            catch (Exception ex)
+            {
+                Runtime.MessageCollector.AddExceptionStackTrace("Showing the Freeterm home tab failed.", ex);
+            }
+        }
 
         #endregion
 

@@ -10,6 +10,7 @@ using mRemoteNG.App;
 using mRemoteNG.Resources.Language;
 using mRemoteNG.Themes;
 using mRemoteNG.UI.Forms;
+using mRemoteNG.UI.Freeterm;
 
 namespace mRemoteNG.UI.Controls
 {
@@ -31,7 +32,7 @@ namespace mRemoteNG.UI.Controls
         private const string GlyphExit = "";
 
         private const int LogicalIconSize = 26;
-        private const int LogicalButtonWidth = 76;
+        private const int LogicalMinButtonWidth = 64;
         private const int LogicalHeight = 62;
 
         // Hover is seen many times a day: keep the fade short and let it leave faster than it arrives.
@@ -99,13 +100,14 @@ namespace mRemoteNG.UI.Controls
 
         public void ApplyLanguage()
         {
-            SetText(_btnSession, Language.NewConnection);
-            SetText(_btnSessions, Language._Sessions);
-            SetText(_btnTools, Language._Tools);
-            SetText(_btnMultiExec, Language.MultiSsh);
-            SetText(_btnSettings, Language.Options);
-            SetText(_btnHelp, Language._Help);
-            SetText(_btnExit, Language.Exit);
+            SetText(_btnSession, FreetermStrings.Session, FreetermStrings.SessionTip);
+            SetText(_btnSessions, FreetermStrings.Sessions, FreetermStrings.SessionsTip);
+            SetText(_btnTools, FreetermStrings.Tools, FreetermStrings.ToolsTip);
+            SetText(_btnMultiExec, FreetermStrings.MultiExec, FreetermStrings.MultiExecTip);
+            SetText(_btnSettings, FreetermStrings.Settings, FreetermStrings.SettingsTip);
+            SetText(_btnHelp, FreetermStrings.Help, FreetermStrings.HelpTip);
+            SetText(_btnExit, FreetermStrings.Exit, FreetermStrings.ExitTip);
+            RebuildLayout();
         }
 
         public void ApplyTheme()
@@ -155,7 +157,9 @@ namespace mRemoteNG.UI.Controls
         {
             float scale = DpiScale;
             int iconSize = (int)Math.Round(LogicalIconSize * scale);
-            Size buttonSize = new((int)Math.Round(LogicalButtonWidth * scale), (int)Math.Round((LogicalHeight - 8) * scale));
+            int minWidth = (int)Math.Round(LogicalMinButtonWidth * scale);
+            int buttonHeight = (int)Math.Round((LogicalHeight - 8) * scale);
+            int textPadding = (int)Math.Round(18 * scale);
 
             SuspendLayout();
             try
@@ -173,7 +177,9 @@ namespace mRemoteNG.UI.Controls
                     _ownedImages.Add(image);
                     item.Image = image;
                     item.AutoSize = false;
-                    item.Size = buttonSize;
+                    // Wide enough for the whole label: a clipped label is worse than an uneven row.
+                    int textWidth = TextRenderer.MeasureText(item.Text ?? string.Empty, item.Font).Width;
+                    item.Size = new Size(Math.Max(minWidth, textWidth + textPadding), buttonHeight);
                     item.ForeColor = ForeColor;
                 }
 
@@ -240,13 +246,12 @@ namespace mRemoteNG.UI.Controls
             Items.Add(item);
         }
 
-        private static void SetText(ToolStripItem item, string text)
+        private static void SetText(ToolStripItem item, string text, string toolTip)
         {
-            // Menu strings carry "&" accelerators and some end in a colon; a button label needs neither.
-            string clean = (text ?? string.Empty).Replace("&", string.Empty).Trim().TrimEnd(':').Trim();
-            item.Text = clean;
-            item.ToolTipText = clean;
-            item.AccessibleName = clean;
+            item.Text = text;
+            item.ToolTipText = toolTip;
+            item.AccessibleName = text;
+            item.AccessibleDescription = toolTip;
         }
 
         #endregion
@@ -316,7 +321,7 @@ namespace mRemoteNG.UI.Controls
 
         #region Actions
 
-        private void NewSession()
+        internal void NewSession()
         {
             try
             {
@@ -330,7 +335,7 @@ namespace mRemoteNG.UI.Controls
             }
         }
 
-        private void ShowSessions()
+        internal void ShowSessions()
         {
             try
             {
