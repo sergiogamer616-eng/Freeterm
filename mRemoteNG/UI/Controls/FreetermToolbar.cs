@@ -1,0 +1,512 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
+using System.Linq;
+using System.Runtime.Versioning;
+using System.Windows.Forms;
+using mRemoteNG.App;
+using mRemoteNG.Resources.Language;
+using mRemoteNG.Themes;
+using mRemoteNG.UI.Forms;
+
+namespace mRemoteNG.UI.Controls
+{
+    /// <summary>
+    /// Freeterm's main toolbar: a row of large icon-over-label buttons for the most used
+    /// actions. Icons are glyphs of the Windows icon font, drawn at the current DPI and in
+    /// the current theme's colours, so no image assets are needed.
+    /// </summary>
+    [SupportedOSPlatform("windows")]
+    public sealed class FreetermToolbar : ToolStrip
+    {
+        // Glyphs shared by "Segoe Fluent Icons" (Windows 11) and "Segoe MDL2 Assets" (Windows 10).
+        private const string GlyphSession = "";
+        private const string GlyphSessions = "";
+        private const string GlyphTools = "";
+        private const string GlyphMultiExec = "";
+        private const string GlyphSettings = "";
+        private const string GlyphHelp = "";
+        private const string GlyphExit = "";
+
+        private const int LogicalIconSize = 26;
+        private const int LogicalButtonWidth = 76;
+        private const int LogicalHeight = 62;
+
+        // Hover is seen many times a day: keep the fade short and let it leave faster than it arrives.
+        private const double HoverInMs = 120;
+        private const double HoverOutMs = 80;
+
+        private readonly FrmMain _mainForm;
+        private readonly System.Windows.Forms.Timer _hoverTimer = new() { Interval = 15 };
+        private readonly Dictionary<ToolStripItem, HoverState> _hover = new();
+        private readonly List<(ToolStripItem Item, string Glyph)> _glyphs = [];
+        private readonly List<Image> _ownedImages = [];
+
+        private readonly ToolStripButton _btnSession;
+        private readonly ToolStripButton _btnSessions;
+        private readonly ToolStripDropDownButton _btnTools;
+        private readonly ToolStripButton _btnMultiExec;
+        private readonly ToolStripButton _btnSettings;
+        private readonly ToolStripButton _btnHelp;
+        private readonly ToolStripButton _btnExit;
+
+        private DateTime _lastTick = DateTime.UtcNow;
+
+        internal Color Accent { get; private set; } = Color.FromArgb(45, 212, 160);
+        internal Color HoverFill { get; private set; } = Color.FromArgb(40, 255, 255, 255);
+        internal Color PressedFill { get; private set; } = Color.FromArgb(70, 255, 255, 255);
+        internal Color SeparatorColor { get; private set; } = Color.FromArgb(40, 255, 255, 255);
+
+        public FreetermToolbar(FrmMain mainForm)
+        {
+            _mainForm = mainForm ?? throw new ArgumentNullException(nameof(mainForm));
+
+            Name = "freetermToolbar";
+            Dock = DockStyle.Top;
+            AutoSize = false;
+            GripStyle = ToolStripGripStyle.Hidden;
+            CanOverflow = true;
+            Stretch = true;
+            ShowItemToolTips = true;
+            Renderer = new FreetermToolbarRenderer(this);
+
+            _btnSession = AddButton(GlyphSession, (_, _) => NewSession());
+            _btnSessions = AddButton(GlyphSessions, (_, _) => ShowSessions());
+
+            _btnTools = new ToolStripDropDownButton { ShowDropDownArrow = false };
+            _btnTools.DropDownOpening += (_, _) => BuildToolsMenu();
+            // A placeholder so the drop-down opens the first time; replaced when it opens.
+            _btnTools.DropDownItems.Add(new ToolStripMenuItem());
+            Register(_btnTools, GlyphTools);
+
+            _btnMultiExec = AddButton(GlyphMultiExec, (_, _) => _mainForm.ToggleMultiSshToolbar());
+            Items.Add(new ToolStripSeparator());
+            _btnSettings = AddButton(GlyphSettings, (_, _) => AppWindows.Show(WindowType.Options));
+            _btnHelp = AddButton(GlyphHelp, (_, _) => ShowAbout());
+
+            _btnExit = AddButton(GlyphExit, (_, _) => _mainForm.Close());
+            _btnExit.Alignment = ToolStripItemAlignment.Right;
+
+            _hoverTimer.Tick += HoverTimer_Tick;
+
+            ApplyLanguage();
+            ApplyTheme();
+        }
+
+        #region Public surface
+
+        public void ApplyLanguage()
+        {
+            SetText(_btnSession, Language.NewConnection);
+            SetText(_btnSessions, Language._Sessions);
+            SetText(_btnTools, Language._Tools);
+            SetText(_btnMultiExec, Language.MultiSsh);
+            SetText(_btnSettings, Language.Options);
+            SetText(_btnHelp, Language._Help);
+            SetText(_btnExit, Language.Exit);
+        }
+
+        public void ApplyTheme()
+        {
+            ThemeManager themeManager = ThemeManager.getInstance();
+            Color back = SystemColors.Control;
+            if (themeManager.ActiveAndExtended)
+            {
+                Color themed = themeManager.ActiveTheme.ExtendedPalette.getColor("CommandBarMenuDefault_Background");
+                if (!themed.IsEmpty && themed.A != 0) back = themed;
+            }
+
+            bool dark = back.GetBrightness() < 0.5f;
+            BackColor = back;
+            ForeColor = dark ? Color.FromArgb(232, 236, 242) : Color.FromArgb(28, 32, 40);
+            // The bright accent washes out on a light bar, so it gets a deeper tone there.
+            Accent = dark ? Color.FromArgb(45, 212, 160) : Color.FromArgb(12, 138, 104);
+            HoverFill = dark ? Color.FromArgb(36, 255, 255, 255) : Color.FromArgb(26, 0, 0, 0);
+            PressedFill = dark ? Color.FromArgb(64, 255, 255, 255) : Color.FromArgb(48, 0, 0, 0);
+            SeparatorColor = dark ? Color.FromArgb(44, 255, 255, 255) : Color.FromArgb(40, 0, 0, 0);
+
+            RebuildLayout();
+        }
+
+        internal double GetHoverAmount(ToolStripItem item) =>
+            _hover.TryGetValue(item, out HoverState state) ? EaseOut(state.Progress) : 0;
+
+        #endregion
+
+        #region Layout and icons
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            RebuildLayout();
+        }
+
+        protected override void OnDpiChangedAfterParent(EventArgs e)
+        {
+            base.OnDpiChangedAfterParent(e);
+            RebuildLayout();
+        }
+
+        private float DpiScale => (IsHandleCreated ? DeviceDpi : 96) / 96f;
+
+        private void RebuildLayout()
+        {
+            float scale = DpiScale;
+            int iconSize = (int)Math.Round(LogicalIconSize * scale);
+            Size buttonSize = new((int)Math.Round(LogicalButtonWidth * scale), (int)Math.Round((LogicalHeight - 8) * scale));
+
+            SuspendLayout();
+            try
+            {
+                ImageScalingSize = new Size(iconSize, iconSize);
+                Height = (int)Math.Round(LogicalHeight * scale);
+                Padding = new Padding((int)Math.Round(6 * scale), (int)Math.Round(4 * scale), (int)Math.Round(6 * scale), (int)Math.Round(4 * scale));
+
+                List<Image> previous = [.. _ownedImages];
+                _ownedImages.Clear();
+
+                foreach ((ToolStripItem item, string glyph) in _glyphs)
+                {
+                    Image image = DrawGlyph(glyph, iconSize, item == _btnExit ? Accent : ForeColor);
+                    _ownedImages.Add(image);
+                    item.Image = image;
+                    item.AutoSize = false;
+                    item.Size = buttonSize;
+                    item.ForeColor = ForeColor;
+                }
+
+                foreach (Image image in previous) image.Dispose();
+            }
+            finally
+            {
+                ResumeLayout(true);
+            }
+
+            Invalidate();
+        }
+
+        private static Bitmap DrawGlyph(string glyph, int size, Color color)
+        {
+            Bitmap bitmap = new(size, size);
+            using Graphics graphics = Graphics.FromImage(bitmap);
+            graphics.Clear(Color.Transparent);
+            graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+            using Font font = CreateIconFont(size * 0.80f);
+            using SolidBrush brush = new(color);
+            using StringFormat format = new(StringFormat.GenericTypographic)
+            {
+                Alignment = StringAlignment.Center,
+                LineAlignment = StringAlignment.Center,
+                FormatFlags = StringFormatFlags.NoClip | StringFormatFlags.NoWrap,
+            };
+            graphics.DrawString(glyph, font, brush, new RectangleF(0, 0, size, size), format);
+            return bitmap;
+        }
+
+        private static Font CreateIconFont(float pixelSize)
+        {
+            foreach (string family in new[] { "Segoe Fluent Icons", "Segoe MDL2 Assets" })
+            {
+                Font font = new(family, pixelSize, FontStyle.Regular, GraphicsUnit.Pixel);
+                // GDI+ silently substitutes a missing family; only keep the font if it is the one asked for.
+                if (string.Equals(font.Name, family, StringComparison.OrdinalIgnoreCase)) return font;
+                font.Dispose();
+            }
+
+            return new Font("Segoe UI Symbol", pixelSize, FontStyle.Regular, GraphicsUnit.Pixel);
+        }
+
+        private ToolStripButton AddButton(string glyph, EventHandler onClick)
+        {
+            ToolStripButton button = new();
+            button.Click += onClick;
+            Register(button, glyph);
+            return button;
+        }
+
+        private void Register(ToolStripItem item, string glyph)
+        {
+            item.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText;
+            item.TextImageRelation = TextImageRelation.ImageAboveText;
+            item.ImageScaling = ToolStripItemImageScaling.None;
+            item.Margin = new Padding(1, 0, 1, 0);
+            item.MouseEnter += (_, _) => SetHoverTarget(item, true);
+            item.MouseLeave += (_, _) => SetHoverTarget(item, false);
+            _glyphs.Add((item, glyph));
+            Items.Add(item);
+        }
+
+        private static void SetText(ToolStripItem item, string text)
+        {
+            // Menu strings carry "&" accelerators and some end in a colon; a button label needs neither.
+            string clean = (text ?? string.Empty).Replace("&", string.Empty).Trim().TrimEnd(':').Trim();
+            item.Text = clean;
+            item.ToolTipText = clean;
+            item.AccessibleName = clean;
+        }
+
+        #endregion
+
+        #region Hover fade
+
+        private sealed class HoverState
+        {
+            public double Progress;
+            public bool Target;
+        }
+
+        private void SetHoverTarget(ToolStripItem item, bool hovered)
+        {
+            if (!_hover.TryGetValue(item, out HoverState state))
+            {
+                state = new HoverState();
+                _hover[item] = state;
+            }
+
+            state.Target = hovered;
+
+            // Honour the Windows "show animations" setting: no fade, just the end state.
+            if (!SystemInformation.UIEffectsEnabled || !SystemInformation.IsMenuAnimationEnabled)
+            {
+                state.Progress = hovered ? 1 : 0;
+                Invalidate(item.Bounds);
+                return;
+            }
+
+            if (_hoverTimer.Enabled) return;
+            _lastTick = DateTime.UtcNow;
+            _hoverTimer.Start();
+        }
+
+        private void HoverTimer_Tick(object sender, EventArgs e)
+        {
+            DateTime now = DateTime.UtcNow;
+            double elapsed = Math.Min((now - _lastTick).TotalMilliseconds, 50);
+            _lastTick = now;
+
+            bool anyMoving = false;
+            foreach (KeyValuePair<ToolStripItem, HoverState> pair in _hover)
+            {
+                HoverState state = pair.Value;
+                double goal = state.Target ? 1 : 0;
+                if (Math.Abs(state.Progress - goal) < 0.001) continue;
+
+                double step = elapsed / (state.Target ? HoverInMs : HoverOutMs);
+                state.Progress = state.Target
+                    ? Math.Min(1, state.Progress + step)
+                    : Math.Max(0, state.Progress - step);
+                if (Math.Abs(state.Progress - goal) >= 0.001) anyMoving = true;
+                Invalidate(pair.Key.Bounds);
+            }
+
+            if (!anyMoving) _hoverTimer.Stop();
+        }
+
+        private static double EaseOut(double t)
+        {
+            double inverse = 1 - Math.Clamp(t, 0, 1);
+            return 1 - inverse * inverse * inverse;
+        }
+
+        #endregion
+
+        #region Actions
+
+        private void NewSession()
+        {
+            try
+            {
+                AppWindows.TreeForm.Show(_mainForm.pnlDock);
+                AppWindows.TreeForm.ConnectionTree.AddConnection();
+                AppWindows.ConfigForm.Show(_mainForm.pnlDock);
+            }
+            catch (Exception ex)
+            {
+                Runtime.MessageCollector.AddExceptionStackTrace("Freeterm toolbar: creating a new session failed.", ex);
+            }
+        }
+
+        private void ShowSessions()
+        {
+            try
+            {
+                AppWindows.TreeForm.Show(_mainForm.pnlDock);
+                AppWindows.TreeForm.Activate();
+            }
+            catch (Exception ex)
+            {
+                Runtime.MessageCollector.AddExceptionStackTrace("Freeterm toolbar: showing the sessions panel failed.", ex);
+            }
+        }
+
+        private void ShowAbout()
+        {
+            try
+            {
+                if (frmAbout.Instance == null || frmAbout.Instance.IsDisposed)
+                    frmAbout.Instance = new frmAbout();
+                frmAbout.Instance.Show(_mainForm.pnlDock);
+            }
+            catch (Exception ex)
+            {
+                Runtime.MessageCollector.AddExceptionStackTrace("Freeterm toolbar: showing the about window failed.", ex);
+            }
+        }
+
+        private void BuildToolsMenu()
+        {
+            ToolStripItemCollection items = _btnTools.DropDownItems;
+            // Borrow the themed renderer of the main menu so this drop-down matches the other menus.
+            try { _btnTools.DropDown.Renderer = _mainForm.msMain.Renderer; }
+            catch (Exception) { /* keep the default renderer */ }
+            foreach (ToolStripItem old in items.Cast<ToolStripItem>().ToList()) old.Dispose();
+            items.Clear();
+
+            ToolStripMenuItem externalTools = new(Language.ExternalTool);
+            externalTools.Click += (_, _) => AppWindows.Show(WindowType.ExternalApps);
+            items.Add(externalTools);
+
+            try
+            {
+                foreach (var plugin in Runtime.PluginService.GetToolsMenuPlugins().OrderBy(plugin => plugin.ToolWindow.SortOrder))
+                {
+                    string pluginId = plugin.Id;
+                    ToolStripMenuItem item = new(plugin.ToolWindow.MenuText) { Image = plugin.ToolWindow.Icon };
+                    item.Click += (_, _) => Runtime.PluginService.ShowToolWindow(pluginId);
+                    items.Add(item);
+                }
+            }
+            catch (Exception ex)
+            {
+                Runtime.MessageCollector.AddExceptionStackTrace("Freeterm toolbar: listing the plugin tools failed.", ex);
+            }
+        }
+
+        #endregion
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _hoverTimer.Stop();
+                _hoverTimer.Dispose();
+                foreach (Image image in _ownedImages) image.Dispose();
+                _ownedImages.Clear();
+            }
+
+            base.Dispose(disposing);
+        }
+    }
+
+    /// <summary>
+    /// Paints the Freeterm toolbar flat: no gradients or borders, a rounded fill that fades
+    /// in under the pointer, and a thin accent line under the hovered button.
+    /// </summary>
+    [SupportedOSPlatform("windows")]
+    internal sealed class FreetermToolbarRenderer : ToolStripProfessionalRenderer
+    {
+        private readonly FreetermToolbar _toolbar;
+
+        public FreetermToolbarRenderer(FreetermToolbar toolbar)
+        {
+            _toolbar = toolbar;
+            RoundedEdges = false;
+        }
+
+        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+        {
+            if (e.ToolStrip != _toolbar)
+            {
+                base.OnRenderToolStripBackground(e);
+                return;
+            }
+
+            using SolidBrush brush = new(_toolbar.BackColor);
+            e.Graphics.FillRectangle(brush, e.AffectedBounds);
+        }
+
+        protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+        {
+            if (e.ToolStrip != _toolbar)
+            {
+                base.OnRenderToolStripBorder(e);
+                return;
+            }
+
+            using Pen pen = new(_toolbar.SeparatorColor);
+            int y = e.ToolStrip.Height - 1;
+            e.Graphics.DrawLine(pen, 0, y, e.ToolStrip.Width, y);
+        }
+
+        protected override void OnRenderButtonBackground(ToolStripItemRenderEventArgs e) => PaintItem(e);
+
+        protected override void OnRenderDropDownButtonBackground(ToolStripItemRenderEventArgs e) => PaintItem(e);
+
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+        {
+            if (e.ToolStrip == _toolbar) e.TextColor = _toolbar.ForeColor;
+            base.OnRenderItemText(e);
+        }
+
+        protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
+        {
+            if (e.ToolStrip != _toolbar)
+            {
+                base.OnRenderSeparator(e);
+                return;
+            }
+
+            using Pen pen = new(_toolbar.SeparatorColor);
+            int x = e.Item.Width / 2;
+            int inset = e.Item.Height / 4;
+            e.Graphics.DrawLine(pen, x, inset, x, e.Item.Height - inset);
+        }
+
+        private void PaintItem(ToolStripItemRenderEventArgs e)
+        {
+            if (e.ToolStrip != _toolbar)
+            {
+                return;
+            }
+
+            ToolStripItem item = e.Item;
+            bool pressed = item.Pressed || (item is ToolStripDropDownItem dropDown && dropDown.DropDown.Visible);
+            double hover = pressed ? 1 : _toolbar.GetHoverAmount(item);
+            if (hover <= 0) return;
+
+            Graphics graphics = e.Graphics;
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+            Rectangle bounds = new(1, 1, item.Width - 2, item.Height - 2);
+            Color fill = pressed ? _toolbar.PressedFill : _toolbar.HoverFill;
+            using (GraphicsPath path = RoundedRectangle(bounds, Math.Max(4, item.Height / 9)))
+            using (SolidBrush brush = new(Color.FromArgb((int)(fill.A * hover), fill)))
+            {
+                graphics.FillPath(brush, path);
+            }
+
+            // A short accent underline fades in with the fill.
+            int lineWidth = item.Width / 3;
+            int thickness = Math.Max(2, item.Height / 26);
+            Rectangle line = new((item.Width - lineWidth) / 2, item.Height - thickness - 2, lineWidth, thickness);
+            using SolidBrush accent = new(Color.FromArgb((int)(255 * hover), _toolbar.Accent));
+            graphics.FillRectangle(accent, line);
+        }
+
+        private static GraphicsPath RoundedRectangle(Rectangle bounds, int radius)
+        {
+            int diameter = Math.Max(2, radius * 2);
+            GraphicsPath path = new();
+            path.AddArc(bounds.Left, bounds.Top, diameter, diameter, 180, 90);
+            path.AddArc(bounds.Right - diameter, bounds.Top, diameter, diameter, 270, 90);
+            path.AddArc(bounds.Right - diameter, bounds.Bottom - diameter, diameter, diameter, 0, 90);
+            path.AddArc(bounds.Left, bounds.Bottom - diameter, diameter, diameter, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+    }
+}

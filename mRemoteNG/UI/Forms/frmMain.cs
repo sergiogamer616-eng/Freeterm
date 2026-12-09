@@ -140,11 +140,18 @@ namespace mRemoteNG.UI.Forms
 
         //Added theming support
         private readonly ToolStripRenderer _toolStripProfessionalRenderer = new ToolStripProfessionalRenderer();
+        private readonly FreetermToolbar _freetermToolbar;
 
         private FrmMain()
         {
             _showFullPathInTitle = Properties.OptionsAppearancePage.Default.ShowCompleteConsPathInTitle;
             InitializeComponent();
+
+            // Freeterm's large-button toolbar sits between the menu and the docking area.
+            // It is added behind pnlDock in z-order so it docks to the top first.
+            _freetermToolbar = new FreetermToolbar(this);
+            tsContainer.ContentPanel.Controls.Add(_freetermToolbar);
+            _freetermToolbar.SendToBack();
 
             Screen targetScreen = (Screen.AllScreens.Length > 1) ? Screen.AllScreens[1] : Screen.AllScreens[0];
 
@@ -336,6 +343,7 @@ namespace mRemoteNG.UI.Forms
             viewMenu.ApplyLanguage();
             toolsMenu.ApplyLanguage();
             helpMenu.ApplyLanguage();
+            _freetermToolbar?.ApplyLanguage();
         }
 
         internal void RefreshUiLanguage()
@@ -428,6 +436,18 @@ namespace mRemoteNG.UI.Forms
 
         //Theming support
         private void ApplyTheme()
+        {
+            try
+            {
+                ApplyThemeCore();
+            }
+            finally
+            {
+                _freetermToolbar?.ApplyTheme();
+            }
+        }
+
+        private void ApplyThemeCore()
         {
             _themeManager.ApplyThemeToTitleBar(this);
 
@@ -1033,7 +1053,13 @@ namespace mRemoteNG.UI.Forms
             pnlDock.Visible = true;
         }
 
-        public void ShowHideMenu() => tsContainer.TopToolStripPanelVisible = !tsContainer.TopToolStripPanelVisible;
+        public void ShowHideMenu()
+        {
+            tsContainer.TopToolStripPanelVisible = !tsContainer.TopToolStripPanelVisible;
+            if (_freetermToolbar != null) _freetermToolbar.Visible = tsContainer.TopToolStripPanelVisible;
+        }
+
+        internal void ToggleMultiSshToolbar() => viewMenu._mMenViewMultiSshToolbar.PerformClick();
 
         #endregion
 

@@ -37,7 +37,7 @@ namespace mRemoteNG.Properties {
         
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("vs2015Light")]
+        [global::System.Configuration.DefaultSettingValueAttribute("vs2015Dark")]
         public string ThemeName {
             get {
                 return ((string)(this["ThemeName"]));
