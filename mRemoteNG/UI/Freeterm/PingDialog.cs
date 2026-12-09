@@ -67,6 +67,12 @@ namespace mRemoteNG.UI.Freeterm
             AcceptButton = _close;
         }
 
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            try { Themes.ThemeManager.getInstance().ApplyThemeToTitleBar(this); } catch (Exception) { /* cosmetic */ }
+        }
+
         protected override async void OnShown(EventArgs e)
         {
             base.OnShown(e);

@@ -73,6 +73,8 @@ namespace mRemoteNG.UI.Freeterm
         private Button _selectedHeader;
         private ProtocolType _protocol;
         private bool _portTouched;
+        private bool _isNew;
+        private string _initialIcon = string.Empty;
         private bool _loading;
 
         /// <param name="connection">The session to fill in. Its values are only changed when the user accepts.</param>
@@ -190,7 +192,7 @@ namespace mRemoteNG.UI.Freeterm
                     TextImageRelation = TextImageRelation.ImageAboveText,
                     TextAlign = ContentAlignment.BottomCenter,
                     ImageAlign = ContentAlignment.TopCenter,
-                    Size = new Size(76, 60),
+                    Size = new Size(84, 60),
                     Margin = new Padding(0, 0, 4, 4),
                     Tag = type,
                     BackColor = _palette.Back,
@@ -220,11 +222,13 @@ namespace mRemoteNG.UI.Freeterm
             {
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                Dock = DockStyle.Fill,
+                Dock = DockStyle.Top,
                 ColumnCount = 4,
                 RowCount = 2,
                 Margin = new Padding(0, 10, 0, 0),
             };
+            grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22));
@@ -430,6 +434,7 @@ namespace mRemoteNG.UI.Freeterm
         private void LoadFrom(ConnectionInfo connection, bool isNew)
         {
             _loading = true;
+            _isNew = isNew;
             try
             {
                 // A new session starts as SSH: it is what this tool is opened for most often.
@@ -470,6 +475,7 @@ namespace mRemoteNG.UI.Freeterm
                 string currentIcon = connection.Icon ?? string.Empty;
                 if (currentIcon.Length > 0 && !_cboIcon.Items.Contains(currentIcon)) _cboIcon.Items.Add(currentIcon);
                 if (currentIcon.Length > 0) _cboIcon.SelectedItem = currentIcon;
+                _initialIcon = currentIcon;
                 _txtPanel.Text = connection.Panel ?? string.Empty;
                 _txtComments.Text = connection.Description ?? string.Empty;
 
@@ -538,6 +544,17 @@ namespace mRemoteNG.UI.Freeterm
             _ => 22,
         };
 
+        private static string IconFor(ProtocolType protocol) => protocol switch
+        {
+            ProtocolType.SSH1 or ProtocolType.SSH2 => "SSH",
+            ProtocolType.Telnet => "Telnet",
+            ProtocolType.RDP => "Remote Desktop",
+            ProtocolType.WSL => "WSL",
+            ProtocolType.PowerShell => "PowerShell",
+            ProtocolType.HTTP or ProtocolType.HTTPS => "Web Server",
+            _ => string.Empty,
+        };
+
         private void BrowseKey()
         {
             using OpenFileDialog dialog = new() { Filter = FreetermStrings.KeyFiles, CheckFileExists = true };
@@ -604,8 +621,15 @@ namespace mRemoteNG.UI.Freeterm
                 _connection.SSHTunnelConnectionName = jump == FreetermStrings.None ? string.Empty : jump;
             }
 
-            if (_cboIcon.SelectedItem is string icon) _connection.Icon = icon;
-            else if (ssh && string.IsNullOrEmpty(_connection.Icon)) _connection.Icon = "SSH";
+            string chosenIcon = _cboIcon.SelectedItem as string ?? string.Empty;
+            // A new session whose icon was left alone gets the icon of its type.
+            if (_isNew && chosenIcon == _initialIcon)
+            {
+                string typeIcon = IconFor(_protocol);
+                if (typeIcon.Length > 0 && ConnectionIcon.Icons.Contains(typeIcon)) chosenIcon = typeIcon;
+            }
+
+            if (chosenIcon.Length > 0) _connection.Icon = chosenIcon;
             string panel = _txtPanel.Text.Trim();
             if (panel.Length > 0) _connection.Panel = panel;
             _connection.Description = _txtComments.Text.Trim();
@@ -615,6 +639,12 @@ namespace mRemoteNG.UI.Freeterm
         }
 
         #endregion
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            try { Themes.ThemeManager.getInstance().ApplyThemeToTitleBar(this); } catch (Exception) { /* cosmetic */ }
+        }
 
         protected override void OnShown(EventArgs e)
         {
