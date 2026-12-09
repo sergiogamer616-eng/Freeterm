@@ -154,5 +154,11 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          dotnet test "$env:GITHUB_WORKSPACE\mRemoteNGTests\mRemoteNGTests.csproj" -c Release -p:Platform=$env:PLATFORM --filter "FullyQualifiedName~MobaXterm|FullyQualifiedName~Freeterm" --logger "console;verbosity=normal"
+          # The app references a COM library, which only the full MSBuild can resolve,
+          # so the tests are built with it and then run from the built assembly.
+          & "$env:MSBUILD_EXE" "$env:GITHUB_WORKSPACE\mRemoteNGTests\mRemoteNGTests.csproj" -restore /p:Configuration=Release /p:Platform=$env:PLATFORM /p:MSBuildEnableWorkloadResolver=false /verbosity:minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $dll = Get-ChildItem -Path "$env:GITHUB_WORKSPACE\mRemoteNGTests\bin" -Recurse -Filter mRemoteNGTests.dll | Select-Object -First 1
+          if ($null -eq $dll) { throw "mRemoteNGTests.dll was not built" }
+          dotnet test $dll.FullName --filter "FullyQualifiedName~MobaXterm|FullyQualifiedName~Freeterm" --logger "console;verbosity=normal"
           exit $LASTEXITCODE
