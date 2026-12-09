@@ -36,13 +36,13 @@ using System.Resources;
 //Build nr: <#= build #>
 
 // General Information
-[assembly: AssemblyTitle("mRemoteNG")]
-[assembly: AssemblyDescription("Multi-Remote Next Generation Connection Manager")]
+[assembly: AssemblyTitle("Freeterm")]
+[assembly: AssemblyDescription("Freeterm - terminal and remote connections manager, based on mRemoteNG")]
 [assembly: AssemblyConfiguration("<#= platformValue #>")]
-[assembly: AssemblyCompany("Profi-KOM Ltd.")]
-[assembly: AssemblyProduct("mRemoteNG Connection Manager")]
-[assembly: AssemblyCopyright("(c) <#= DateTime.UtcNow.Year #> mRemoteNG")]
-[assembly: AssemblyTrademark("Profi-KOM LTd.")]
+[assembly: AssemblyCompany("Freeterm")]
+[assembly: AssemblyProduct("Freeterm")]
+[assembly: AssemblyCopyright("(c) <#= DateTime.UtcNow.Year #> Freeterm contributors. Based on mRemoteNG, (c) mRemoteNG Dev Team")]
+[assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 
 // Version information

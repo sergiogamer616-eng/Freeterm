@@ -13,13 +13,13 @@ using System.Resources;
 //Build nr: 3784
 
 // General Information
-[assembly: AssemblyTitle("mRemoteNG")]
-[assembly: AssemblyDescription("Multi-Remote Next Generation Connection Manager")]
+[assembly: AssemblyTitle("Freeterm")]
+[assembly: AssemblyDescription("Freeterm - terminal and remote connections manager, based on mRemoteNG")]
 [assembly: AssemblyConfiguration("x64")]
-[assembly: AssemblyCompany("Profi-KOM Ltd.")]
-[assembly: AssemblyProduct("mRemoteNG Connection Manager")]
+[assembly: AssemblyCompany("Freeterm")]
+[assembly: AssemblyProduct("Freeterm")]
 [assembly: AssemblyCopyright("(c) 2026 mRemoteNG")]
-[assembly: AssemblyTrademark("Profi-KOM LTd.")]
+[assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 
 // Version information

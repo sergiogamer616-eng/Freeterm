@@ -47,8 +47,8 @@ namespace mRemoteNG.Tools
 
                 _nI = new NotifyIcon
                 {
-                    Text = @"mRemoteNG",
-                    BalloonTipText = @"mRemoteNG",
+                    Text = @"Freeterm",
+                    BalloonTipText = @"Freeterm",
                     Icon = Properties.Resources.mRemoteNG_Icon,
                     ContextMenuStrip = _cMen,
                     Visible = true
