@@ -319,8 +319,8 @@ namespace mRemoteNG.UI.Forms
             _sideRail.Normalize();
             ViewSettings = mRemoteNG.Freeterm.FreetermViewSettings.Load(ViewSettingsPath);
             ApplyViewSettings(save: false);
-            try { _terminalZoom.Start(); }
-            catch (Exception ex) { Runtime.MessageCollector.AddExceptionStackTrace("Starting the terminal zoom failed.", ex); }
+            // Not started yet: PuTTY's mid-session settings dialog has no "Load" button, so the zoom
+            // cannot apply a new font size this way. Until it can, Ctrl + wheel is left to the terminal.
 
             Runtime.ConnectionsService.ConnectionsLoaded += ConnectionsServiceOnConnectionsLoaded;
             Runtime.ConnectionsService.ConnectionsSaved += ConnectionsServiceOnConnectionsSaved;
