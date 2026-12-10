@@ -272,6 +272,26 @@ namespace mRemoteNG.UI.Freeterm
             if (Visible) Apply(connection);
         }
 
+        /// <summary>
+        /// Follows the session and, when it is an SSH session, brings the panel's tab forward in
+        /// its pane without taking the keyboard from the terminal. A panel the user closed stays closed.
+        /// </summary>
+        public void FollowAndReveal(ConnectionInfo connection)
+        {
+            _wanted = connection;
+            try
+            {
+                if (SftpEndpoint.Supports(connection) && DockPanel != null && !IsHidden && Pane != null && Pane.ActiveContent != this)
+                    Pane.ActiveContent = this;
+            }
+            catch (Exception ex)
+            {
+                Runtime.MessageCollector.AddExceptionStackTrace("File panel: bringing the panel forward failed.", ex);
+            }
+
+            if (Visible) Apply(connection);
+        }
+
         protected override void OnVisibleChanged(EventArgs e)
         {
             base.OnVisibleChanged(e);

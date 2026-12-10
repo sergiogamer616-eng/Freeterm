@@ -739,6 +739,8 @@ namespace mRemoteNG.Connection.Protocol
             catch (Exception ex)
             {
                 Runtime.MessageCollector.AddMessage(MessageClass.ErrorMsg, Language.ConnectionFailed + Environment.NewLine + ex.Message);
+                // The message alone does not say where it failed; keep the stack trace in the log.
+                Runtime.MessageCollector.AddExceptionStackTrace("PuTTY connection failed", ex);
                 return false;
             }
             finally

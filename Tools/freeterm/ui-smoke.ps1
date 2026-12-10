@@ -153,6 +153,81 @@ if (-not (Click-Element $root 'Settings')) { $failures++ }
 Start-Sleep -Seconds 2
 Save-Screen '07-settings'
 
+# End to end: create a session for the runner's own SSH server, connect and look at the file panel.
+function Set-EditValue($root, [string]$name, [string]$value) {
+    $condition = New-Object System.Windows.Automation.AndCondition(
+        (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)),
+        (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)))
+    $element = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+    if ($null -eq $element) { Log "edit '$name' NOT FOUND"; return $false }
+    try {
+        $pattern = $element.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+        $pattern.SetValue($value)
+        Log "edit '$name' set"
+        return $true
+    } catch { Log "edit '$name' could not be set: $_"; return $false }
+}
+
+function DoubleClick-Element($root, [string]$name) {
+    $element = Find-Element $root $name
+    if ($null -eq $element) { Log "element '$name' NOT FOUND"; return $false }
+    $rect = $element.Current.BoundingRectangle
+    $x = [int]($rect.X + [Math]::Min($rect.Width / 2, 40)); $y = [int]($rect.Y + $rect.Height / 2)
+    Log ("double click '{0}' at {1},{2}" -f $name, $x, $y)
+    [FtNative]::SetCursorPos($x, $y) | Out-Null
+    Start-Sleep -Milliseconds 300
+    foreach ($i in 1..2) {
+        [FtNative]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+        [FtNative]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+        Start-Sleep -Milliseconds 80
+    }
+    return $true
+}
+
+if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP_KEY) {
+    Log "end-to-end connection test against $($env:FREETERM_SFTP_HOST) as $($env:FREETERM_SFTP_USER)"
+    if (-not (Click-Element $root 'Sessions')) { $failures++ }
+    if (-not (Click-Element $root 'Session')) { $failures++ }
+    Start-Sleep -Seconds 2
+    $dialog = $desktop.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $dialogCondition)
+    if ($null -eq $dialog) { Log 'session dialog NOT FOUND (e2e)'; $failures++ }
+    else {
+        if (-not (Set-EditValue $dialog 'Remote host' $env:FREETERM_SFTP_HOST)) { $failures++ }
+        if (-not (Set-EditValue $dialog 'Username' $env:FREETERM_SFTP_USER)) { $failures++ }
+        if (-not (Set-EditValue $dialog 'Private key' $env:FREETERM_SFTP_KEY)) { $failures++ }
+        Save-Screen '08-e2e-dialog-filled'
+        if (-not (Click-Element $dialog 'OK')) { $failures++ }
+        Start-Sleep -Seconds 2
+        Save-Screen '09-e2e-session-saved'
+
+        $sessionName = "$($env:FREETERM_SFTP_HOST) ($($env:FREETERM_SFTP_USER))"
+        if (-not (DoubleClick-Element $root $sessionName)) { $failures++ }
+        Start-Sleep -Seconds 6
+        Save-Screen '10-e2e-connecting'
+
+        # PuTTY asks to trust a server it has not seen before.
+        $alert = $null
+        foreach ($window in $desktop.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
+            if ($window.Current.Name -like '*Security Alert*') { $alert = $window; break }
+        }
+        if ($null -ne $alert) {
+            Log "host key prompt: '$($alert.Current.Name)'"
+            if (-not (Click-Element $alert 'Accept')) { [System.Windows.Forms.SendKeys]::SendWait('%a') }
+            Start-Sleep -Seconds 6
+        } else { Log 'no host key prompt seen' }
+        Save-Screen '11-e2e-connected'
+        Start-Sleep -Seconds 6
+        Save-Screen '12-e2e-file-panel'
+    }
+} else { Log 'no test SSH server: end-to-end connection test skipped' }
+
+foreach ($folder in @((Join-Path $env:APPDATA 'Freeterm'), $AppDir)) {
+    Get-ChildItem -Path $folder -Filter '*.log' -ErrorAction SilentlyContinue | ForEach-Object {
+        Copy-Item $_.FullName (Join-Path $OutDir ("app-" + $_.Name)) -Force
+        Log "copied log $($_.FullName)"
+    }
+}
+
 Log "toolbar elements missing or unclickable: $failures"
 $process.Refresh()
 if ($process.HasExited) { Log "process died during the test, exit code $($process.ExitCode)"; exit 1 }

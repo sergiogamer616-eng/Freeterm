@@ -236,7 +236,7 @@ namespace mRemoteNG.UI.Forms
 
                 _selectedConnection = value;
                 UpdateWindowTitle();
-                try { AppWindows.ExistingSftpForm?.Follow(value); }
+                try { AppWindows.ExistingSftpForm?.FollowAndReveal(value); }
                 catch (Exception ex) { Runtime.MessageCollector.AddExceptionStackTrace("Updating the file panel failed.", ex); }
             }
         }

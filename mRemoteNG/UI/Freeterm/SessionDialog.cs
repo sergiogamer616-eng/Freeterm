@@ -267,6 +267,17 @@ namespace mRemoteNG.UI.Freeterm
             grid.Controls.Add(FieldLabel(new Label { Text = FreetermStrings.Password }), 2, 0);
             grid.Controls.Add(FieldLabel(_lblPort), 3, 0);
 
+            // Names for screen readers and UI automation: a text box has no caption of its own.
+            _txtHost.AccessibleName = FreetermStrings.Host;
+            _txtUser.AccessibleName = FreetermStrings.Username;
+            _txtPassword.AccessibleName = FreetermStrings.Password;
+            _numPort.AccessibleName = FreetermStrings.Port;
+            _txtKey.AccessibleName = FreetermStrings.PrivateKey;
+            _txtCommand.AccessibleName = FreetermStrings.ExecuteCommand;
+            _txtExtra.AccessibleName = FreetermStrings.ExtraSshOptions;
+            _txtName.AccessibleName = FreetermStrings.SessionName;
+            _txtComments.AccessibleName = FreetermStrings.Comments;
+
             _txtPassword.UseSystemPasswordChar = true;
             _numPort.Minimum = 1;
             _numPort.Maximum = 65535;
