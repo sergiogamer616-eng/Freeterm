@@ -35,6 +35,10 @@ namespace mRemoteNG.UI.Freeterm.Terminal
         private TaskCompletionSource<string> _prompt;
         private StringBuilder _promptText;
         private bool _promptSecret;
+        private readonly Dictionary<string, int[]> _highlightCache = new();
+
+        /// <summary>Colours words of the output (error, warning, OK, addresses…) that the server sent without a colour.</summary>
+        public bool HighlightOutput { get; set; } = true;
 
         /// <summary>What the user typed or pasted, ready to send to the server.</summary>
         public event Action<string> Input;
@@ -92,13 +96,14 @@ namespace mRemoteNG.UI.Freeterm.Terminal
         private void RebuildFont()
         {
             Font old = _font, oldBold = _boldFont;
+            float size = _fontSize;
             try
             {
-                _font = new Font(_fontName, _fontSize, FontStyle.Regular, GraphicsUnit.Point);
+                _font = new Font(_fontName, size, FontStyle.Regular, GraphicsUnit.Point);
             }
             catch (ArgumentException)
             {
-                _font = new Font(FontFamily.GenericMonospace, _fontSize, FontStyle.Regular, GraphicsUnit.Point);
+                _font = new Font(FontFamily.GenericMonospace, size, FontStyle.Regular, GraphicsUnit.Point);
             }
 
             _boldFont = new Font(_font, FontStyle.Bold);
@@ -275,7 +280,9 @@ namespace mRemoteNG.UI.Freeterm.Terminal
                     if (y > e.ClipRectangle.Bottom || y + _cell.Height < e.ClipRectangle.Top) continue;
                     TerminalCell[] line = _screen.ViewLine(row, _scrollBack);
                     if (line == null) continue;
-                    PaintLine(g, line, Math.Min(columns, line.Length), y, firstAbsolute + row);
+                    // Full-screen programs (editors, monitors) draw their own screen: it is left as they send it.
+                    int[] highlight = HighlightOutput && !_screen.AlternateActive ? HighlightFor(line) : null;
+                    PaintLine(g, line, Math.Min(columns, line.Length), y, firstAbsolute + row, highlight);
                 }
 
                 if (_scrollBack == 0 && _screen.CursorVisible && (_caretOn || !Focused))
@@ -298,14 +305,14 @@ namespace mRemoteNG.UI.Freeterm.Terminal
         }
 
         // Cells that look the same are drawn together: one rectangle and one piece of text per run.
-        private void PaintLine(Graphics g, TerminalCell[] line, int columns, int y, int absoluteLine)
+        private void PaintLine(Graphics g, TerminalCell[] line, int columns, int y, int absoluteLine, int[] highlight)
         {
             int start = 0;
             while (start < columns)
             {
-                (Color fore, Color back, CellFlags flags) = Look(line[start], start, absoluteLine);
+                (Color fore, Color back, CellFlags flags) = Look(line[start], start, absoluteLine, highlight);
                 int end = start + 1;
-                while (end < columns && Look(line[end], end, absoluteLine) == (fore, back, flags)) end++;
+                while (end < columns && Look(line[end], end, absoluteLine, highlight) == (fore, back, flags)) end++;
 
                 Rectangle area = new(start * _cell.Width, y, (end - start) * _cell.Width, _cell.Height);
                 if (back != DefaultBackground)
@@ -333,10 +340,25 @@ namespace mRemoteNG.UI.Freeterm.Terminal
             }
         }
 
-        private (Color Fore, Color Back, CellFlags Flags) Look(TerminalCell cell, int column, int absoluteLine)
+        // The colours of a line's words, remembered by its text: the same lines are painted many times.
+        private int[] HighlightFor(TerminalCell[] line)
+        {
+            string text = TerminalScreen.TextOf(line);
+            if (text.Length == 0) return null;
+            if (_highlightCache.TryGetValue(text, out int[] colors)) return colors;
+            if (_highlightCache.Count > 2000) _highlightCache.Clear();
+            colors = OutputHighlighter.ColorsFor(text);
+            _highlightCache[text] = colors;
+            return colors;
+        }
+
+        private (Color Fore, Color Back, CellFlags Flags) Look(TerminalCell cell, int column, int absoluteLine, int[] highlight)
         {
             bool bold = (cell.Flags & CellFlags.Bold) != 0;
-            Color fore = Resolve(cell.Foreground, true, bold), back = Resolve(cell.Background, false, false);
+            // A highlight only colours text the server left in the default colour.
+            int foreground = cell.Foreground;
+            if (foreground == TerminalColors.Default && highlight != null && column < highlight.Length) foreground = highlight[column];
+            Color fore = Resolve(foreground, true, bold), back = Resolve(cell.Background, false, false);
             bool inverse = (cell.Flags & CellFlags.Inverse) != 0;
             if (IsSelected(column, absoluteLine)) inverse = !inverse;
             if (inverse) (fore, back) = (back, fore);

@@ -445,6 +445,9 @@ namespace mRemoteNG.UI.Freeterm
 
         // Freeterm's own terminal
         public static string UseOwnTerminal => Spanish ? "Usar el terminal propio de Freeterm (nuevo, en pruebas)" : "Use Freeterm's own terminal (new, being tested)";
+        public static string SettingsHighlight => Spanish
+            ? "Terminal propio: resaltar palabras de la salida (error, warning, info, OK, True/False, direcciones IP y MAC)"
+            : "Own terminal: highlight words of the output (error, warning, info, OK, True/False, IP and MAC addresses)";
         public static string TerminalConnecting => Spanish ? "Conectando con {0}:{1}…" : "Connecting to {0}:{1}…";
         public static string TerminalFailed => Spanish ? "No se pudo conectar: {0}" : "Could not connect: {0}";
         public static string TerminalLost => Spanish ? "Conexión perdida: {0}" : "Connection lost: {0}";

@@ -35,6 +35,7 @@ namespace mRemoteNG.UI.Freeterm.Toolbox
         private readonly Button _font = new() { AutoSize = true, Padding = new Padding(8, 3, 8, 3) };
         private readonly Button _foreground = Swatch(FreetermStrings.TextColor);
         private readonly Button _background = Swatch(FreetermStrings.BackgroundColor);
+        private readonly CheckBox _highlight = Check(FreetermStrings.SettingsHighlight);
         private readonly CheckBox _log = Check(FreetermStrings.SettingsLogToFolder);
         private readonly TextBox _logFolder = new() { Width = 380, AccessibleName = FreetermStrings.SettingsLogFolder };
         // X11
@@ -148,6 +149,7 @@ namespace mRemoteNG.UI.Freeterm.Toolbox
                 Note(FreetermStrings.SettingsTerminalNote),
                 Row(MakeLabel(FreetermStrings.Font), _font),
                 Row(MakeLabel(FreetermStrings.TextColor), _foreground, MakeLabel(FreetermStrings.BackgroundColor), _background),
+                _highlight,
                 _log,
                 Row(_logFolder, MakeButton(FreetermStrings.Browse, PickLogFolder)));
         }
@@ -221,6 +223,7 @@ namespace mRemoteNG.UI.Freeterm.Toolbox
             }
 
             ShowFont();
+            _highlight.Checked = _settings.HighlightOutput;
             _log.Checked = _settings.TerminalLogEnabled;
             _logFolder.Text = _settings.TerminalLogFolder;
 
@@ -339,6 +342,7 @@ namespace mRemoteNG.UI.Freeterm.Toolbox
             {
                 _settings.OpenHomeAtStartup = _home.Checked;
                 _settings.PasswordPolicy = (PasswordSavePolicy)_policy.SelectedIndex;
+                _settings.HighlightOutput = _highlight.Checked;
                 _settings.TerminalLogEnabled = _log.Checked;
                 _settings.TerminalLogFolder = folder;
                 _settings.StartXServerAtStartup = _xserver.Checked;

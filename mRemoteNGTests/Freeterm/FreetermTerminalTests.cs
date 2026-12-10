@@ -187,6 +187,55 @@ public class FreetermTerminalTests
         Assert.That(_screen.LineText(2), Is.EqualTo("five!"));
     }
 
+    private static string Marked(string line)
+    {
+        // The line with each highlighted stretch wrapped as [colour:text].
+        StringBuilder text = new();
+        int at = 0;
+        foreach (HighlightSpan span in OutputHighlighter.Find(line))
+        {
+            text.Append(line, at, span.Start - at).Append('[').Append(span.Color).Append(':').Append(line, span.Start, span.Length).Append(']');
+            at = span.Start + span.Length;
+        }
+
+        return text.Append(line, at, line.Length - at).ToString();
+    }
+
+    [Test]
+    public void ErrorsWarningsInformationAndSuccessesAreHighlighted()
+    {
+        Assert.That(Marked("ERROR: disk failed"), Is.EqualTo("[9:ERROR]: disk [9:failed]"));
+        Assert.That(Marked("Warning: deprecated option"), Is.EqualTo("[11:Warning]: [11:deprecated] option"));
+        Assert.That(Marked("[INFO] service started"), Is.EqualTo("[[12:INFO]] service started"));
+        Assert.That(Marked("status: OK, enabled=True debug=False"), Is.EqualTo("status: [10:OK], [10:enabled]=[10:True] debug=[9:False]"));
+        Assert.That(Marked("Permission denied (publickey)"), Is.EqualTo("Permission [9:denied] (publickey)"));
+    }
+
+    [Test]
+    public void WordsInsideOtherWordsAreLeftAlone()
+    {
+        Assert.That(Marked("informative terror okay booking falsehood"), Is.EqualTo("informative terror okay booking falsehood"));
+        Assert.That(Marked("plain text with nothing special"), Is.EqualTo("plain text with nothing special"));
+        Assert.That(OutputHighlighter.ColorsFor("plain text"), Is.Null);
+        Assert.That(OutputHighlighter.Find(""), Is.Empty);
+    }
+
+    [Test]
+    public void NetworkAddressesAreHighlighted()
+    {
+        Assert.That(Marked("inet 10.95.1.20/24 brd 10.95.1.255"), Is.EqualTo("inet [13:10.95.1.20/24] brd [13:10.95.1.255]"));
+        Assert.That(Marked("ether 00:1a:2B:3c:4D:5e txqueuelen"), Is.EqualTo("ether [13:00:1a:2B:3c:4D:5e] txqueuelen"));
+        Assert.That(Marked("from 192.168.0.1: ok"), Is.EqualTo("from [13:192.168.0.1]: [10:ok]"));
+        Assert.That(Marked("version 1.2.3.4.5 and 300.1.1.1 and 12:34:56"), Is.EqualTo("version 1.2.3.4.5 and 300.1.1.1 and 12:34:56"));
+    }
+
+    [Test]
+    public void ColoursPerColumnFollowTheSpans()
+    {
+        int[] colors = OutputHighlighter.ColorsFor("x error y");
+        Assert.That(colors, Is.EqualTo(new[] { -1, -1, 9, 9, 9, 9, 9, -1, -1 }));
+    }
+
     [Test]
     public void SpecialKeysAreEncodedAsXtermDoes()
     {

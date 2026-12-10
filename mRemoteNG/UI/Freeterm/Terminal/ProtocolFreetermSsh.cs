@@ -39,6 +39,8 @@ namespace mRemoteNG.UI.Freeterm.Terminal
                 Runtime.MessageCollector.AddExceptionStackTrace("Freeterm terminal: reading the terminal defaults failed.", ex);
             }
 
+            _terminal.HighlightOutput = mRemoteNG.Freeterm.FreetermSettings.Current.HighlightOutput;
+            mRemoteNG.Freeterm.FreetermSettings.Saved += OnSettingsSaved;
             _terminal.Input += text => _connection?.Send(text);
             _terminal.GridResized += (columns, rows) => _connection?.Resize(columns, rows);
             Control = _terminal;
@@ -142,9 +144,29 @@ namespace mRemoteNG.UI.Freeterm.Terminal
             }
         }
 
+        // Switching the highlighting on or off in the settings reaches the terminals already open.
+        private void OnSettingsSaved()
+        {
+            TerminalControl terminal = _terminal;
+            if (_closing || terminal == null || terminal.IsDisposed || !terminal.IsHandleCreated) return;
+            try
+            {
+                terminal.BeginInvoke(new Action(() =>
+                {
+                    terminal.HighlightOutput = mRemoteNG.Freeterm.FreetermSettings.Current.HighlightOutput;
+                    terminal.Invalidate();
+                }));
+            }
+            catch (InvalidOperationException)
+            {
+                // the tab is closing
+            }
+        }
+
         public override void Close()
         {
             _closing = true;
+            mRemoteNG.Freeterm.FreetermSettings.Saved -= OnSettingsSaved;
             try { _connection?.Dispose(); }
             catch (Exception ex) { Runtime.MessageCollector.AddExceptionStackTrace("Freeterm terminal: closing the connection failed.", ex); }
             base.Close();

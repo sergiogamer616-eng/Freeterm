@@ -22,6 +22,9 @@ namespace mRemoteNG.Freeterm
         public bool TerminalLogEnabled { get; set; }
         public string TerminalLogFolder { get; set; } = string.Empty;
 
+        /// <summary>Whether Freeterm's own terminal colours words of the output (error, warning, OK, addresses…).</summary>
+        public bool HighlightOutput { get; set; } = true;
+
         public bool StartXServerAtStartup { get; set; }
 
         /// <summary>Seconds between the packets that keep an idle SSH connection open; 0 sends none.</summary>
@@ -85,7 +88,14 @@ namespace mRemoteNG.Freeterm
             File.WriteAllText(path, JsonSerializer.Serialize(this, Options));
         }
 
-        public void Save() => Save(DefaultPath);
+        public void Save()
+        {
+            Save(DefaultPath);
+            Saved?.Invoke();
+        }
+
+        /// <summary>Raised after the options in use were saved, so open windows can follow them.</summary>
+        public static event Action Saved;
 
         public void Repair()
         {
