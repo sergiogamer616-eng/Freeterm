@@ -34,6 +34,7 @@ public static class FtNative {
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string className, string title);
 }
 '@
@@ -226,6 +227,16 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
         Save-Screen '11-e2e-connected'
         Start-Sleep -Seconds 6
         Save-Screen '12-e2e-file-panel'
+
+        # Ctrl + wheel over the terminal makes its font larger.
+        [FtNative]::SetCursorPos(1000, 500) | Out-Null
+        Start-Sleep -Milliseconds 300
+        [FtNative]::keybd_event(0x11, 0, 0, [UIntPtr]::Zero)
+        foreach ($notch in 1..6) { [FtNative]::mouse_event(0x0800, 0, 0, 120, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60 }
+        [FtNative]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero)
+        Start-Sleep -Seconds 4
+        Save-Screen '12b-zoom-in'
+        if ($null -ne (Find-Window '*Reconfiguration*')) { Log 'the PuTTY settings dialog was left open'; $failures++ }
 
         # Macros: record a command typed in the terminal, save it and play it back.
         if (-not (Click-Element $root 'Macros tab')) { $failures++ }

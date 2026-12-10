@@ -142,6 +142,8 @@ namespace mRemoteNG.UI.Forms
         private readonly ToolStripRenderer _toolStripProfessionalRenderer = new ToolStripProfessionalRenderer();
         private readonly FreetermToolbar _freetermToolbar;
         private readonly mRemoteNG.UI.Freeterm.SideRail _sideRail;
+        private readonly mRemoteNG.UI.Freeterm.HostStatusBar _hostBar;
+        private readonly mRemoteNG.UI.Freeterm.TerminalZoom _terminalZoom;
         private mRemoteNG.UI.Freeterm.HomeWindow _homeWindow;
 
         private FrmMain()
@@ -159,7 +161,17 @@ namespace mRemoteNG.UI.Forms
             _sideRail = new mRemoteNG.UI.Freeterm.SideRail(pnlDock);
             tsContainer.ContentPanel.Controls.Add(_sideRail);
             _sideRail.SendToBack();
+            // The status bar spans the whole width under everything, so it docks before the tabs.
+            _hostBar = new mRemoteNG.UI.Freeterm.HostStatusBar();
+            _hostBar.CloseRequested += (_, _) =>
+            {
+                ViewSettings.ShowStatusBar = false;
+                ApplyViewSettings(save: true);
+            };
+            tsContainer.ContentPanel.Controls.Add(_hostBar);
+            _hostBar.SendToBack();
             _freetermToolbar.SendToBack();
+            _terminalZoom = new mRemoteNG.UI.Freeterm.TerminalZoom(this);
             // With the buttons bar hidden its View menu is out of reach: the classic View menu brings it back.
             ToolStripMenuItem restoreButtons = new(mRemoteNG.UI.Freeterm.FreetermStrings.ViewRestoreButtons);
             restoreButtons.Click += (_, _) =>
@@ -250,6 +262,8 @@ namespace mRemoteNG.UI.Forms
 
                 _selectedConnection = value;
                 UpdateWindowTitle();
+                try { _hostBar?.Follow(value); }
+                catch (Exception ex) { Runtime.MessageCollector.AddExceptionStackTrace("Updating the status bar failed.", ex); }
                 try { AppWindows.SftpForm.FollowAndReveal(value); }
                 catch (Exception ex) { Runtime.MessageCollector.AddExceptionStackTrace("Updating the file panel failed.", ex); }
             }
@@ -305,6 +319,8 @@ namespace mRemoteNG.UI.Forms
             _sideRail.Normalize();
             ViewSettings = mRemoteNG.Freeterm.FreetermViewSettings.Load(ViewSettingsPath);
             ApplyViewSettings(save: false);
+            try { _terminalZoom.Start(); }
+            catch (Exception ex) { Runtime.MessageCollector.AddExceptionStackTrace("Starting the terminal zoom failed.", ex); }
 
             Runtime.ConnectionsService.ConnectionsLoaded += ConnectionsServiceOnConnectionsLoaded;
             Runtime.ConnectionsService.ConnectionsSaved += ConnectionsServiceOnConnectionsSaved;
@@ -652,6 +668,7 @@ namespace mRemoteNG.UI.Forms
 
             NativeMethods.ChangeClipboardChain(Handle, _fpChainedWindowHandle);
             SystemEvents.DisplaySettingsChanged -= _advancedWindowMenu.OnDisplayChanged;
+            _terminalZoom?.Dispose();
             try { mRemoteNG.UI.Freeterm.Toolbox.ServersForm.StopAll(); }
             catch (Exception ex) { Runtime.MessageCollector.AddExceptionStackTrace("Stopping the embedded servers failed.", ex); }
             try { mRemoteNG.UI.Freeterm.Toolbox.TunnelsForm.StopAll(); }
@@ -1125,6 +1142,7 @@ namespace mRemoteNG.UI.Forms
                 _freetermToolbar.ButtonMode = ViewSettings.ButtonMode;
                 _sideRail.OnRight = ViewSettings.SidebarOnRight;
                 _sideRail.SetSidebarVisible(ViewSettings.ShowSidebar);
+                _hostBar.BarEnabled = ViewSettings.ShowStatusBar;
                 if (save) ViewSettings.Save(ViewSettingsPath);
             }
             catch (Exception ex)

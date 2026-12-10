@@ -486,6 +486,8 @@ namespace mRemoteNG.UI.Controls
             items.Add(MenuItem(FreetermStrings.ViewSidebarShow, () => { view.ShowSidebar = !view.ShowSidebar; _mainForm.ApplyViewSettings(save: true); }, view.ShowSidebar));
             items.Add(MenuItem(FreetermStrings.ViewSidebarLeft, () => { view.SidebarOnRight = false; _mainForm.ApplyViewSettings(save: true); }, !view.SidebarOnRight));
             items.Add(MenuItem(FreetermStrings.ViewSidebarRight, () => { view.SidebarOnRight = true; _mainForm.ApplyViewSettings(save: true); }, view.SidebarOnRight));
+            items.Add(new ToolStripSeparator());
+            items.Add(MenuItem(FreetermStrings.ViewStatusBar, () => { view.ShowStatusBar = !view.ShowStatusBar; _mainForm.ApplyViewSettings(save: true); }, view.ShowStatusBar));
         }
 
         private void BuildSplitMenu()

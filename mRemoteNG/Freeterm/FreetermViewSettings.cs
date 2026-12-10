@@ -16,6 +16,7 @@ namespace mRemoteNG.Freeterm
         public ToolbarButtonMode ButtonMode { get; set; } = ToolbarButtonMode.Captions;
         public bool ShowSidebar { get; set; } = true;
         public bool SidebarOnRight { get; set; }
+        public bool ShowStatusBar { get; set; } = true;
 
         /// <summary>Reads the file; a missing or damaged file gives the defaults.</summary>
         public static FreetermViewSettings Load(string path)

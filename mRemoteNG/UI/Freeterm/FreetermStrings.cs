@@ -351,6 +351,17 @@ namespace mRemoteNG.UI.Freeterm
         public static string PackagesNoWinget => Spanish ? "winget no está disponible en este equipo. Viene con «Instalador de aplicación», en Microsoft Store." : "winget is not available on this computer. It comes with \"App Installer\", in the Microsoft Store.";
         public static string PackagesBadId => Spanish ? "Este paquete no tiene un identificador completo; búscalo por su nombre para poder instalarlo." : "This package has no complete id; search for it by name to install it.";
 
+        public static string ViewStatusBar => Spanish ? "Barra de estado del servidor" : "Remote host status bar";
+        public static string StatusBarClose => Spanish ? "Ocultar la barra de estado (vuelve desde Vista)" : "Hide the status bar (bring it back from View)";
+        public static string StatusHost => Spanish ? "Servidor" : "Host";
+        public static string StatusCpu => Spanish ? "Uso del procesador" : "Processor use";
+        public static string StatusMemory => Spanish ? "Memoria usada / total" : "Memory used / total";
+        public static string StatusUpload => Spanish ? "Tráfico de subida" : "Upload traffic";
+        public static string StatusDownload => Spanish ? "Tráfico de bajada" : "Download traffic";
+        public static string StatusUptime => Spanish ? "Tiempo encendido" : "Uptime";
+        public static string StatusUser => Spanish ? "Usuario (sesiones abiertas en el servidor)" : "User (sessions open on the server)";
+        public static string StatusDisk => Spanish ? "Ocupación del disco" : "Disk use";
+
         public static string HomeHint => Spanish
             ? "Para conectar rápido, escribe usuario@servidor en la barra de conexión rápida y pulsa Intro."
             : "To connect quickly, type user@host in the quick connect bar and press Enter.";

@@ -7,6 +7,7 @@ using System.Net.Sockets;
 using System.Text;
 using mRemoteNG.Freeterm;
 using mRemoteNG.Freeterm.Servers;
+using mRemoteNG.Freeterm.Sftp;
 using mRemoteNG.UI.Freeterm;
 using NUnit.Framework;
 
@@ -300,4 +301,59 @@ public class FreetermPackagesAndXDesktopTests
         Assert.That(command, Does.EndWith("DISPLAY=127.0.0.1:1 twm || DISPLAY=${H:-127.0.0.1}:1 twm"));
         Assert.Throws<ArgumentException>(() => XDesktop.BuildWslCommand("twm; rm -rf ~", "/x", 1));
     }
+}
+
+public class FreetermHostStatusTests
+{
+    private static string Output(long idle, long user, long rx, long tx) =>
+        "engop-l1\n---\n" +
+        $"cpu  {user} 0 100 {idle} 50 0 0 0 0 0\n---\n" +
+        "MemTotal:        4016000 kB\nMemAvailable:    3554752 kB\n---\n" +
+        "Inter-|   Receive                                                |  Transmit\n" +
+        " face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed\n" +
+        "    lo: 999999 10 0 0 0 0 0 0 999999 10 0 0 0 0 0 0\n" +
+        $"  eth0: {rx} 100 0 0 0 0 0 0 {tx} 90 0 0 0 0 0 0\n---\n" +
+        "8121600.55\n---\nl1\n4\n---\n" +
+        "/dev/sda1 50000000 8000000 42000000 16% /\n/dev/sda15 126678 10900 115778 8% /boot/efi\n/dev/sdb1 1000 220 780 22% /home\n";
+
+    [Test]
+    public void ASampleIsReadFromTheCommandOutput()
+    {
+        HostSample sample = HostSample.Parse(Output(1000, 200, 5_000_000, 1_000_000));
+        Assert.That(sample.HasData, Is.True);
+        Assert.That(sample.Host, Is.EqualTo("engop-l1"));
+        Assert.That(sample.User, Is.EqualTo("l1"));
+        Assert.That(sample.Sessions, Is.EqualTo(4));
+        Assert.That(sample.ReceivedBytes, Is.EqualTo(5_000_000), "the loopback interface does not count");
+        Assert.That(sample.Disks, Is.EqualTo(new[] { ("/", 16), ("/boot/efi", 8), ("/home", 22) }));
+        Assert.That(HostSample.Parse("---\n---\n").HasData, Is.False);
+    }
+
+    [Test]
+    public void RatesComeFromTwoSamples()
+    {
+        HostSample first = HostSample.Parse(Output(1000, 200, 5_000_000, 1_000_000));
+        HostSample second = HostSample.Parse(Output(1300, 300, 5_750_000, 1_375_000));
+        HostStatus status = HostStatus.Between(first, second, 3);
+
+        Assert.That(status.CpuPercent, Is.EqualTo(25).Within(0.01), "400 ticks passed, 300 of them idle");
+        Assert.That(status.DownloadMbps, Is.EqualTo(2).Within(0.001));
+        Assert.That(status.UploadMbps, Is.EqualTo(1).Within(0.001));
+        Assert.That(status.Memory, Is.EqualTo("0.44 GB / 3.83 GB"));
+        Assert.That(status.Uptime, Is.EqualTo("94 d"));
+        Assert.That(HostStatus.Between(null, first, 3).CpuPercent, Is.EqualTo(0));
+    }
+
+    [TestCase("Default Settings", "Default%20Settings")]
+    [TestCase("Freeterm-12ab", "Freeterm-12ab")]
+    [TestCase(".oculta", "%2Eoculta")]
+    [TestCase("a.b", "a.b")]
+    public void PuttySessionNamesAreWrittenAsRegistryKeys(string name, string expected) =>
+        Assert.That(TerminalZoom.RegistryName(name), Is.EqualTo(expected));
+
+    [TestCase(10, 3, 13)]
+    [TestCase(10, -20, TerminalZoom.MinSize)]
+    [TestCase(40, 30, TerminalZoom.MaxSize)]
+    public void TheWheelChangesTheFontOnePointPerNotch(int current, int notches, int expected) =>
+        Assert.That(TerminalZoom.NextSize(current, notches), Is.EqualTo(expected));
 }
