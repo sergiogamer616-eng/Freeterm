@@ -160,6 +160,14 @@ namespace mRemoteNG.UI.Forms
             tsContainer.ContentPanel.Controls.Add(_sideRail);
             _sideRail.SendToBack();
             _freetermToolbar.SendToBack();
+            // With the buttons bar hidden its View menu is out of reach: the classic View menu brings it back.
+            ToolStripMenuItem restoreButtons = new(mRemoteNG.UI.Freeterm.FreetermStrings.ViewRestoreButtons);
+            restoreButtons.Click += (_, _) =>
+            {
+                ViewSettings.ShowButtonsBar = true;
+                ApplyViewSettings(save: true);
+            };
+            viewMenu.DropDownItems.Add(restoreButtons);
 
             Screen targetScreen = (Screen.AllScreens.Length > 1) ? Screen.AllScreens[1] : Screen.AllScreens[0];
 
@@ -295,6 +303,8 @@ namespace mRemoteNG.UI.Forms
             ShowHidePanelTabs();
             ShowHome();
             _sideRail.Normalize();
+            ViewSettings = mRemoteNG.Freeterm.FreetermViewSettings.Load(ViewSettingsPath);
+            ApplyViewSettings(save: false);
 
             Runtime.ConnectionsService.ConnectionsLoaded += ConnectionsServiceOnConnectionsLoaded;
             Runtime.ConnectionsService.ConnectionsSaved += ConnectionsServiceOnConnectionsSaved;
@@ -642,6 +652,8 @@ namespace mRemoteNG.UI.Forms
 
             NativeMethods.ChangeClipboardChain(Handle, _fpChainedWindowHandle);
             SystemEvents.DisplaySettingsChanged -= _advancedWindowMenu.OnDisplayChanged;
+            try { mRemoteNG.UI.Freeterm.Toolbox.ServersForm.StopAll(); }
+            catch (Exception ex) { Runtime.MessageCollector.AddExceptionStackTrace("Stopping the embedded servers failed.", ex); }
             try { mRemoteNG.UI.Freeterm.Toolbox.TunnelsForm.StopAll(); }
             catch (Exception ex) { Runtime.MessageCollector.AddExceptionStackTrace("Stopping the SSH tunnels failed.", ex); }
             Shutdown.Cleanup(_quickConnectToolStrip, _externalToolsToolStrip, _multiSshToolStrip, this);
@@ -1072,8 +1084,12 @@ namespace mRemoteNG.UI.Forms
 
         public void ShowHideMenu()
         {
-            tsContainer.TopToolStripPanelVisible = !tsContainer.TopToolStripPanelVisible;
-            if (_freetermToolbar != null) _freetermToolbar.Visible = tsContainer.TopToolStripPanelVisible;
+            // The old "hide the menu" shortcut hides or shows both bars; the View menu remembers the result.
+            bool show = !tsContainer.TopToolStripPanelVisible;
+            ViewSettings.ShowMenuBar = show;
+            ViewSettings.ShowButtonsBar = true;
+            tsContainer.TopToolStripPanelVisible = show;
+            if (_freetermToolbar != null) _freetermToolbar.Visible = true;
         }
 
         internal void ToggleMultiSshToolbar() => viewMenu._mMenViewMultiSshToolbar.PerformClick();
@@ -1091,6 +1107,37 @@ namespace mRemoteNG.UI.Forms
             {
                 Runtime.MessageCollector.AddExceptionStackTrace("Showing the file panel failed.", ex);
             }
+        }
+
+        private string ViewSettingsPath => System.IO.Path.Combine(mRemoteNG.App.Info.SettingsFileInfo.SettingsPath ?? System.IO.Path.GetTempPath(), "freeterm_view.json");
+
+        /// <summary>What the toolbar's View menu controls: which bars show, button size and the sidebar.</summary>
+        internal mRemoteNG.Freeterm.FreetermViewSettings ViewSettings { get; private set; } = new();
+
+        /// <summary>Makes the window match <see cref="ViewSettings"/>, and optionally remembers them.</summary>
+        internal void ApplyViewSettings(bool save)
+        {
+            try
+            {
+                ViewSettings.Repair();
+                tsContainer.TopToolStripPanelVisible = ViewSettings.ShowMenuBar;
+                _freetermToolbar.Visible = ViewSettings.ShowButtonsBar;
+                _freetermToolbar.ButtonMode = ViewSettings.ButtonMode;
+                _sideRail.OnRight = ViewSettings.SidebarOnRight;
+                _sideRail.SetSidebarVisible(ViewSettings.ShowSidebar);
+                if (save) ViewSettings.Save(ViewSettingsPath);
+            }
+            catch (Exception ex)
+            {
+                Runtime.MessageCollector.AddExceptionStackTrace("Applying the view settings failed.", ex);
+            }
+        }
+
+        /// <summary>Arranges the terminals of the active connection panel in one, two or four areas.</summary>
+        internal void SplitTerminals(mRemoteNG.UI.Freeterm.SplitMode mode)
+        {
+            ConnectionWindow window = pnlDock.ActiveDocument as ConnectionWindow ?? pnlDock.Documents.OfType<ConnectionWindow>().FirstOrDefault();
+            if (window != null) mRemoteNG.UI.Freeterm.TerminalSplit.Apply(window.connDock, mode);
         }
 
         /// <summary>Shows one of the side panels (sessions, tools, macros, files) in place of the one on screen.</summary>

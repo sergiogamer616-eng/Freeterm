@@ -290,6 +290,46 @@ namespace mRemoteNG.UI.Freeterm
         public static string SftpPermissionsPrompt => Spanish ? "Permisos de «{0}» en octal (por ejemplo 644 o 755)" : "Permissions of \"{0}\" in octal (for example 644 or 755)";
         public static string SftpMonitor => Spanish ? "Monitorización remota" : "Remote monitoring";
 
+        // Toolbar menus, embedded servers and X server
+        public static string Servers => Spanish ? "Servidores" : "Servers";
+        public static string ServersTip => Spanish ? "Servidores TFTP, FTP y HTTP para compartir una carpeta" : "TFTP, FTP and HTTP servers to share a folder";
+        public static string View => Spanish ? "Vista" : "View";
+        public static string ViewTip => Spanish ? "Barras, tamaño de los botones y barra lateral" : "Bars, button size and sidebar";
+        public static string Split => Spanish ? "Dividir" : "Split";
+        public static string SplitTip => Spanish ? "Ver varios terminales a la vez" : "Show several terminals at once";
+        public static string Tunneling => Spanish ? "Túneles" : "Tunneling";
+        public static string TunnelingTip => Spanish ? "Gestor de túneles SSH" : "SSH tunnels manager";
+        public static string XServer => Spanish ? "Servidor X" : "X server";
+        public static string XServerTip => Spanish ? "Iniciar o detener el servidor X (VcXsrv)" : "Start or stop the X server (VcXsrv)";
+        public static string XServerMissing => Spanish ? "Freeterm usa VcXsrv como servidor X, un programa libre aparte que no está instalado en este equipo. Instálalo una vez y este botón lo iniciará y detendrá.\n\n¿Abrir su página de descargas?" : "Freeterm uses VcXsrv as its X server, a separate free program that is not installed on this computer. Install it once and this button will start and stop it.\n\nOpen its download page?";
+        public static string XServerStarted => Spanish ? "Servidor X iniciado en la pantalla :0. Activa «Reenvío X11» en la sesión SSH para usarlo." : "X server started on display :0. Turn on \"X11 forwarding\" in the SSH session to use it.";
+        public static string XServerStopped => Spanish ? "Servidor X detenido." : "X server stopped.";
+        public static string SessionsPanel => Spanish ? "Mostrar el panel de sesiones" : "Show the sessions panel";
+        public static string ViewBars => Spanish ? "Menú y barra de botones" : "Menu and buttons toolbars";
+        public static string ViewMenuOnly => Spanish ? "Mostrar solo el menú" : "Show menu bar";
+        public static string ViewButtonsOnly => Spanish ? "Mostrar solo la barra de botones" : "Show buttons bar";
+        public static string ViewBoth => Spanish ? "Mostrar menú y barra de botones" : "Show menu and buttons bars";
+        public static string ViewButtons => Spanish ? "Barra de botones" : "Buttons toolbar";
+        public static string ViewSmall => Spanish ? "Botones pequeños" : "Small buttons";
+        public static string ViewStandard => Spanish ? "Botones normales" : "Standard buttons";
+        public static string ViewCaptions => Spanish ? "Botones normales con texto" : "Standard buttons with captions";
+        public static string ViewSidebar => Spanish ? "Barra lateral" : "Sidebar";
+        public static string ViewSidebarShow => Spanish ? "Mostrar la barra lateral" : "Show sidebar";
+        public static string ViewSidebarLeft => Spanish ? "Barra lateral a la izquierda" : "Put sidebar on the left";
+        public static string ViewSidebarRight => Spanish ? "Barra lateral a la derecha" : "Put sidebar on the right";
+        public static string ViewRestoreButtons => Spanish ? "Freeterm: mostrar la barra de botones" : "Freeterm: show the buttons bar";
+        public static string SplitSingle => Spanish ? "Un terminal" : "Single terminal mode";
+        public static string SplitSideBySide => Spanish ? "2 terminales (división vertical)" : "2 terminals mode (vertical split)";
+        public static string SplitStacked => Spanish ? "2 terminales (división horizontal)" : "2 terminals mode (horizontal split)";
+        public static string SplitFour => Spanish ? "4 terminales" : "4 terminals mode";
+        public static string ServerName => Spanish ? "Servidor {0}" : "{0} server";
+        public static string ServerFolder => Spanish ? "carpeta" : "folder";
+        public static string ServerRunning => Spanish ? "En marcha en el puerto {0}" : "Running on port {0}";
+        public static string ServerPortBusy => Spanish ? "No se pudo abrir el puerto {0}: {1} Puede estar en uso o necesitar permisos de administrador." : "Port {0} could not be opened: {1} It may be in use or need administrator rights.";
+        public static string ServerFtpUser => Spanish ? "Usuario FTP" : "FTP user";
+        public static string ServerFtpHint => Spanish ? "Sin usuario: acceso anónimo de solo lectura." : "No user: anonymous, read-only access.";
+        public static string ServerAddresses => Spanish ? "Direcciones de este equipo: {0}. Cada servidor comparte solo su carpeta, sin cifrar, con quien llegue a ese puerto." : "Addresses of this computer: {0}. Each server shares only its folder, unencrypted, with whoever can reach that port.";
+
         public static string HomeHint => Spanish
             ? "Para conectar rápido, escribe usuario@servidor en la barra de conexión rápida y pulsa Intro."
             : "To connect quickly, type user@host in the quick connect bar and press Enter.";

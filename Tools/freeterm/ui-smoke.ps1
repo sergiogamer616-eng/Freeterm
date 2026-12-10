@@ -144,7 +144,7 @@ if ($null -eq $dialog) {
     Start-Sleep -Seconds 1
 }
 
-if (-not (Click-Element $root 'Files')) { $failures++ }
+if (-not (Click-Element $root 'Sftp tab')) { $failures++ }
 Save-Screen '05f-file-panel'
 
 if (-not (Click-Element $root 'MultiExec')) { $failures++ }
@@ -187,7 +187,7 @@ function DoubleClick-Element($root, [string]$name) {
 
 if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP_KEY) {
     Log "end-to-end connection test against $($env:FREETERM_SFTP_HOST) as $($env:FREETERM_SFTP_USER)"
-    if (-not (Click-Element $root 'Sessions')) { $failures++ }
+    if (-not (Click-Element $root 'Sessions tab')) { $failures++ }
     if (-not (Click-Element $root 'Session')) { $failures++ }
     Start-Sleep -Seconds 2
     $dialog = $desktop.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $dialogCondition)
@@ -228,7 +228,7 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
         Save-Screen '12-e2e-file-panel'
 
         # Macros: record a command typed in the terminal, save it and play it back.
-        if (-not (Click-Element $root 'Macros')) { $failures++ }
+        if (-not (Click-Element $root 'Macros tab')) { $failures++ }
         Save-Screen '13-macros-panel'
         if (Click-Element $root 'Record new macro') {
             Start-Sleep -Seconds 1
@@ -252,6 +252,15 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
         if (Test-Path $macroFile) { Log "saved macros: $(Get-Content $macroFile -Raw)" } else { Log 'no macros file was written' }
 
         # Tools: open the menu and one tool window of each kind.
+        # The vertical tabs: each one shows its panel; a second click folds the side pane away.
+        foreach ($tab in @('Sessions', 'Tools', 'Macros', 'Properties', 'Sftp')) {
+            if (-not (Click-Element $root "$tab tab")) { $failures++ }
+            Save-Screen ("16-rail-" + $tab.ToLower())
+        }
+        if (-not (Click-Element $root 'Sftp tab')) { $failures++ }
+        Save-Screen '16-rail-folded'
+        if (-not (Click-Element $root 'Macros tab')) { $failures++ }
+
         function Click-Visible([string]$name) {
             $condition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)
             foreach ($element in $desktop.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)) {
@@ -268,14 +277,42 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
             Log "visible element '$name' NOT FOUND"
             return $false
         }
-        # The vertical tabs: each one shows its panel; a second click folds the side pane away.
-        foreach ($tab in @('Sessions', 'Tools', 'Macros', 'Properties', 'Sftp')) {
-            if (-not (Click-Element $root "$tab tab")) { $failures++ }
-            Save-Screen ("16-rail-" + $tab.ToLower())
+        # The toolbar's new menus and windows.
+        foreach ($menu in @('Sessions', 'View', 'Split')) {
+            if (-not (Click-Element $root $menu)) { $failures++ }
+            Save-Screen ("16-menu-" + $menu.ToLower())
+            [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 600
         }
-        if (-not (Click-Element $root 'Sftp tab')) { $failures++ }
-        Save-Screen '16-rail-folded'
-        if (-not (Click-Element $root 'Macros tab')) { $failures++ }
+        if (-not (Click-Element $root 'View')) { $failures++ }
+        if (-not (Click-Visible 'Small buttons')) { $failures++ }
+        Save-Screen '16-view-small-buttons'
+        if (-not (Click-Element $root 'View')) { $failures++ }
+        if (-not (Click-Visible 'Put sidebar on the right')) { $failures++ }
+        Save-Screen '16-view-sidebar-right'
+        if (-not (Click-Element $root 'View')) { $failures++ }
+        if (-not (Click-Visible 'Put sidebar on the left')) { $failures++ }
+        if (-not (Click-Element $root 'View')) { $failures++ }
+        if (-not (Click-Visible 'Standard buttons with captions')) { $failures++ }
+        if (Click-Element $root 'Servers') {
+            Start-Sleep -Seconds 2
+            $serversWindow = Find-Window 'Servers'
+            if ($null -eq $serversWindow) { Log 'servers window NOT FOUND'; $failures++ }
+            else {
+                if (-not (Click-Element $serversWindow 'HTTP Start')) { $failures++ }
+                Start-Sleep -Seconds 2
+                try { Log ("http server answered: " + (Invoke-WebRequest -Uri 'http://127.0.0.1:8080/' -UseBasicParsing -TimeoutSec 10).StatusCode) }
+                catch { Log "http server did NOT answer: $_"; $failures++ }
+                Save-Screen '16-servers'
+                if (-not (Click-Element $serversWindow 'HTTP Stop')) { $failures++ }
+                try { $serversWindow.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close() } catch { Log "closing servers failed: $_" }
+            }
+        } else { $failures++ }
+        if (Click-Element $root 'Tunneling') {
+            Start-Sleep -Seconds 2
+            $tunnelWindow = Find-Window '*SSH tunnels*'
+            if ($null -eq $tunnelWindow) { Log 'tunnels window NOT FOUND'; $failures++ }
+            else { try { $tunnelWindow.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close() } catch { Log "closing tunnels failed: $_" } }
+        } else { $failures++ }
 
         $shot = 17
         foreach ($tool in @('ASCII table', 'Running processes', 'Open network ports', 'SSH key generator', 'SSH tunnels (port forwarding)', 'Text editor', 'Compare files and folders', 'Tools panel')) {

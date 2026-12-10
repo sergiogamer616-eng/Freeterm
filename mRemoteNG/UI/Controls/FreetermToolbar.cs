@@ -7,6 +7,9 @@ using System.Linq;
 using System.Runtime.Versioning;
 using System.Windows.Forms;
 using mRemoteNG.App;
+using mRemoteNG.Connection;
+using mRemoteNG.Container;
+using mRemoteNG.Freeterm;
 using mRemoteNG.Resources.Language;
 using mRemoteNG.Themes;
 using mRemoteNG.UI.Forms;
@@ -25,9 +28,12 @@ namespace mRemoteNG.UI.Controls
     {
         // Glyphs shared by "Segoe Fluent Icons" (Windows 11) and "Segoe MDL2 Assets" (Windows 10).
         private const string GlyphSession = "";
-        private const string GlyphSessions = "";
-        private const string GlyphFiles = "\uE8B7";
-        private const string GlyphMacros = "\uE945";
+        private const string GlyphServers = "\uE968";
+        private const string GlyphStar = "\uE734";
+        private const string GlyphView = "\uE890";
+        private const string GlyphSplit = "\uE8A9";
+        private const string GlyphTunneling = "\uE8AB";
+        private const string GlyphXServer = "\uE7F4";
         private const string GlyphTools = "";
         private const string GlyphMultiExec = "";
         private const string GlyphSettings = "";
@@ -51,10 +57,14 @@ namespace mRemoteNG.UI.Controls
         private Font _sectionFont;
 
         private readonly ToolStripButton _btnSession;
-        private readonly ToolStripButton _btnSessions;
-        private readonly ToolStripButton _btnFiles;
+        private readonly ToolStripButton _btnServers;
         private readonly ToolStripDropDownButton _btnTools;
-        private readonly ToolStripButton _btnMacros;
+        private readonly ToolStripDropDownButton _btnSessions;
+        private readonly ToolStripDropDownButton _btnView;
+        private readonly ToolStripDropDownButton _btnSplit;
+        private readonly ToolStripButton _btnTunneling;
+        private readonly ToolStripButton _btnXServer;
+        private ToolbarButtonMode _buttonMode = ToolbarButtonMode.Captions;
         private readonly ToolStripButton _btnMultiExec;
         private readonly ToolStripButton _btnSettings;
         private readonly ToolStripButton _btnHelp;
@@ -84,23 +94,24 @@ namespace mRemoteNG.UI.Controls
             Renderer = new FreetermToolbarRenderer(this);
 
             _btnSession = AddButton(GlyphSession, (_, _) => NewSession());
-            _btnSessions = AddButton(GlyphSessions, (_, _) => ShowSessions());
-            _btnFiles = AddButton(GlyphFiles, (_, _) => _mainForm.ShowFilePanel());
-
-            _btnTools = new ToolStripDropDownButton { ShowDropDownArrow = false };
-            _btnTools.DropDownOpening += (_, _) => BuildToolsMenu();
-            // A placeholder so the drop-down opens the first time; replaced when it opens.
-            _btnTools.DropDownItems.Add(new ToolStripMenuItem());
-            Register(_btnTools, GlyphTools);
-            _btnMacros = AddButton(GlyphMacros, (_, _) => _mainForm.ShowSidePanel(AppWindows.MacrosForm));
-
+            // Same order as the bar this one is modelled on: session, servers, tools, sessions,
+            // view, split, MultiExec, tunnelling, settings, help; X server and exit at the far end.
+            _btnServers = AddButton(GlyphServers, (_, _) => ToolForm.ShowSingle("servers", () => new ServersForm()));
+            _btnTools = AddDropDown(GlyphTools, BuildToolsMenu);
+            _btnSessions = AddDropDown(GlyphStar, BuildSessionsMenu);
+            _btnView = AddDropDown(GlyphView, BuildViewMenu);
+            _btnSplit = AddDropDown(GlyphSplit, BuildSplitMenu);
             _btnMultiExec = AddButton(GlyphMultiExec, (_, _) => _mainForm.ToggleMultiSshToolbar());
+            _btnTunneling = AddButton(GlyphTunneling, (_, _) => ToolForm.ShowSingle("tunnels", () => new TunnelsForm()));
             Items.Add(new ToolStripSeparator());
             _btnSettings = AddButton(GlyphSettings, (_, _) => AppWindows.Show(WindowType.Options));
             _btnHelp = AddButton(GlyphHelp, (_, _) => ShowAbout());
 
             _btnExit = AddButton(GlyphExit, (_, _) => _mainForm.Close());
             _btnExit.Alignment = ToolStripItemAlignment.Right;
+            // Right-aligned items are laid out from the edge inwards: added second, it sits left of Exit.
+            _btnXServer = AddButton(GlyphXServer, (_, _) => ToggleXServer());
+            _btnXServer.Alignment = ToolStripItemAlignment.Right;
 
             _hoverTimer.Tick += HoverTimer_Tick;
 
@@ -114,9 +125,12 @@ namespace mRemoteNG.UI.Controls
         {
             SetText(_btnSession, FreetermStrings.Session, FreetermStrings.SessionTip);
             SetText(_btnSessions, FreetermStrings.Sessions, FreetermStrings.SessionsTip);
-            SetText(_btnFiles, FreetermStrings.Files, FreetermStrings.FilesTip);
+            SetText(_btnServers, FreetermStrings.Servers, FreetermStrings.ServersTip);
+            SetText(_btnView, FreetermStrings.View, FreetermStrings.ViewTip);
+            SetText(_btnSplit, FreetermStrings.Split, FreetermStrings.SplitTip);
+            SetText(_btnTunneling, FreetermStrings.Tunneling, FreetermStrings.TunnelingTip);
+            SetText(_btnXServer, FreetermStrings.XServer, FreetermStrings.XServerTip);
             SetText(_btnTools, FreetermStrings.Tools, FreetermStrings.ToolsTip);
-            SetText(_btnMacros, FreetermStrings.Macros, FreetermStrings.MacrosTip);
             SetText(_btnMultiExec, FreetermStrings.MultiExec, FreetermStrings.MultiExecTip);
             SetText(_btnSettings, FreetermStrings.Settings, FreetermStrings.SettingsTip);
             SetText(_btnHelp, FreetermStrings.Help, FreetermStrings.HelpTip);
@@ -179,16 +193,19 @@ namespace mRemoteNG.UI.Controls
         private void RebuildLayout()
         {
             float scale = DpiScale;
-            int iconSize = (int)Math.Round(LogicalIconSize * scale);
-            int minWidth = (int)Math.Round(LogicalMinButtonWidth * scale);
-            int buttonHeight = (int)Math.Round((LogicalHeight - 8) * scale);
+            bool captions = _buttonMode == ToolbarButtonMode.Captions;
+            bool small = _buttonMode == ToolbarButtonMode.Small;
+            int logicalHeight = captions ? LogicalHeight : small ? 34 : 46;
+            int iconSize = (int)Math.Round((small ? 18 : LogicalIconSize) * scale);
+            int minWidth = (int)Math.Round((captions ? LogicalMinButtonWidth : logicalHeight) * scale);
+            int buttonHeight = (int)Math.Round((logicalHeight - 8) * scale);
             int textPadding = (int)Math.Round(18 * scale);
 
             SuspendLayout();
             try
             {
                 ImageScalingSize = new Size(iconSize, iconSize);
-                Height = (int)Math.Round(LogicalHeight * scale);
+                Height = (int)Math.Round(logicalHeight * scale);
                 Padding = new Padding((int)Math.Round(6 * scale), (int)Math.Round(4 * scale), (int)Math.Round(6 * scale), (int)Math.Round(4 * scale));
 
                 List<Image> previous = [.. _ownedImages];
@@ -200,9 +217,10 @@ namespace mRemoteNG.UI.Controls
                     _ownedImages.Add(image);
                     item.Image = image;
                     item.AutoSize = false;
+                    item.DisplayStyle = captions ? ToolStripItemDisplayStyle.ImageAndText : ToolStripItemDisplayStyle.Image;
                     // Wide enough for the whole label: a clipped label is worse than an uneven row.
-                    int textWidth = TextRenderer.MeasureText(item.Text ?? string.Empty, item.Font).Width;
-                    item.Size = new Size(Math.Max(minWidth, textWidth + textPadding), buttonHeight);
+                    int textWidth = captions ? TextRenderer.MeasureText(item.Text ?? string.Empty, item.Font).Width + textPadding : 0;
+                    item.Size = new Size(Math.Max(minWidth, textWidth), buttonHeight);
                     item.ForeColor = ForeColor;
                 }
 
@@ -247,6 +265,32 @@ namespace mRemoteNG.UI.Controls
             }
 
             return new Font("Segoe UI Symbol", pixelSize, FontStyle.Regular, GraphicsUnit.Pixel);
+        }
+
+        /// <summary>Captions under the icons, icons only, or small icons only.</summary>
+        internal ToolbarButtonMode ButtonMode
+        {
+            get => _buttonMode;
+            set
+            {
+                if (_buttonMode == value) return;
+                _buttonMode = value;
+                RebuildLayout();
+            }
+        }
+
+        private ToolStripDropDownButton AddDropDown(string glyph, Action build)
+        {
+            ToolStripDropDownButton button = new() { ShowDropDownArrow = false };
+            button.DropDownOpening += (_, _) =>
+            {
+                try { build(); }
+                catch (Exception ex) { Runtime.MessageCollector.AddExceptionStackTrace("Freeterm toolbar: building a menu failed.", ex); }
+            };
+            // A placeholder so the drop-down opens the first time; replaced when it opens.
+            button.DropDownItems.Add(new ToolStripMenuItem());
+            Register(button, glyph);
+            return button;
         }
 
         private ToolStripButton AddButton(string glyph, EventHandler onClick)
@@ -375,14 +419,111 @@ namespace mRemoteNG.UI.Controls
             }
         }
 
-        private void BuildToolsMenu()
+        // Empties a drop-down and gives it the menu colours; every menu is rebuilt each time it opens.
+        private ToolStripItemCollection ResetMenu(ToolStripDropDownButton button)
         {
-            ToolStripItemCollection items = _btnTools.DropDownItems;
-            // The drop-down is its own window with its own renderer; give it the toolbar's colours.
-            _btnTools.DropDown.BackColor = MenuBack;
-            _btnTools.DropDown.ForeColor = ForeColor;
+            ToolStripItemCollection items = button.DropDownItems;
+            button.DropDown.BackColor = MenuBack;
+            button.DropDown.ForeColor = ForeColor;
             foreach (ToolStripItem old in items.Cast<ToolStripItem>().ToList()) old.Dispose();
             items.Clear();
+            return items;
+        }
+
+        private ToolStripMenuItem MenuItem(string text, Action onClick, bool isChecked = false)
+        {
+            ToolStripMenuItem item = new(text) { ForeColor = ForeColor, Checked = isChecked };
+            item.Click += (_, _) =>
+            {
+                try { onClick(); }
+                catch (Exception ex) { Runtime.MessageCollector.AddExceptionStackTrace("Freeterm toolbar: \"" + text + "\" failed.", ex); }
+            };
+            return item;
+        }
+
+        // Headers use the menu's own font: nothing to dispose when the menu is rebuilt.
+        private ToolStripLabel MenuHeader(string text) => new(text) { ForeColor = Accent };
+
+        private void BuildSessionsMenu()
+        {
+            ToolStripItemCollection items = ResetMenu(_btnSessions);
+            items.Add(MenuItem(FreetermStrings.SessionsPanel, ShowSessions));
+            items.Add(new ToolStripSeparator());
+
+            mRemoteNG.Tools.ConnectionsTreeToMenuItemsConverter converter = new()
+            {
+                MouseUpEventHandler = (sender, e) =>
+                {
+                    // A folder only opens its sub-menu; a session connects.
+                    if (e.Button != MouseButtons.Left || sender is not ToolStripMenuItem { Tag: ConnectionInfo connection } || connection is ContainerInfo) return;
+                    _btnSessions.HideDropDown();
+                    Runtime.ConnectionInitiator.OpenConnection(connection);
+                },
+            };
+            // ReSharper disable once CoVariantArrayConversion
+            items.AddRange(converter.CreateToolStripDropDownItems(Runtime.ConnectionsService.ConnectionTreeModel).ToArray());
+        }
+
+        private void BuildViewMenu()
+        {
+            ToolStripItemCollection items = ResetMenu(_btnView);
+            FreetermViewSettings view = _mainForm.ViewSettings;
+
+            void Bars(bool menu, bool buttons) { view.ShowMenuBar = menu; view.ShowButtonsBar = buttons; _mainForm.ApplyViewSettings(save: true); }
+            void Mode(ToolbarButtonMode mode) { view.ButtonMode = mode; _mainForm.ApplyViewSettings(save: true); }
+
+            items.Add(MenuHeader(FreetermStrings.ViewBars));
+            items.Add(MenuItem(FreetermStrings.ViewMenuOnly, () => Bars(true, false), view.ShowMenuBar && !view.ShowButtonsBar));
+            items.Add(MenuItem(FreetermStrings.ViewButtonsOnly, () => Bars(false, true), !view.ShowMenuBar && view.ShowButtonsBar));
+            items.Add(MenuItem(FreetermStrings.ViewBoth, () => Bars(true, true), view.ShowMenuBar && view.ShowButtonsBar));
+            items.Add(new ToolStripSeparator());
+            items.Add(MenuHeader(FreetermStrings.ViewButtons));
+            items.Add(MenuItem(FreetermStrings.ViewSmall, () => Mode(ToolbarButtonMode.Small), view.ButtonMode == ToolbarButtonMode.Small));
+            items.Add(MenuItem(FreetermStrings.ViewStandard, () => Mode(ToolbarButtonMode.Standard), view.ButtonMode == ToolbarButtonMode.Standard));
+            items.Add(MenuItem(FreetermStrings.ViewCaptions, () => Mode(ToolbarButtonMode.Captions), view.ButtonMode == ToolbarButtonMode.Captions));
+            items.Add(new ToolStripSeparator());
+            items.Add(MenuHeader(FreetermStrings.ViewSidebar));
+            items.Add(MenuItem(FreetermStrings.ViewSidebarShow, () => { view.ShowSidebar = !view.ShowSidebar; _mainForm.ApplyViewSettings(save: true); }, view.ShowSidebar));
+            items.Add(MenuItem(FreetermStrings.ViewSidebarLeft, () => { view.SidebarOnRight = false; _mainForm.ApplyViewSettings(save: true); }, !view.SidebarOnRight));
+            items.Add(MenuItem(FreetermStrings.ViewSidebarRight, () => { view.SidebarOnRight = true; _mainForm.ApplyViewSettings(save: true); }, view.SidebarOnRight));
+        }
+
+        private void BuildSplitMenu()
+        {
+            ToolStripItemCollection items = ResetMenu(_btnSplit);
+            items.Add(MenuItem(FreetermStrings.SplitSingle, () => _mainForm.SplitTerminals(SplitMode.Single)));
+            items.Add(MenuItem(FreetermStrings.SplitSideBySide, () => _mainForm.SplitTerminals(SplitMode.SideBySide)));
+            items.Add(MenuItem(FreetermStrings.SplitStacked, () => _mainForm.SplitTerminals(SplitMode.Stacked)));
+            items.Add(MenuItem(FreetermStrings.SplitFour, () => _mainForm.SplitTerminals(SplitMode.Four)));
+        }
+
+        private void ToggleXServer()
+        {
+            try
+            {
+                if (XServerLauncher.FindExecutable() == null)
+                {
+                    DialogResult answer = MessageBox.Show(_mainForm, FreetermStrings.XServerMissing, FreetermStrings.XServer, MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
+                    if (answer == DialogResult.OK)
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(XServerLauncher.DownloadPage) { UseShellExecute = true })?.Dispose();
+                    return;
+                }
+
+                bool running = XServerLauncher.IsRunning;
+                if (running) XServerLauncher.Stop();
+                else XServerLauncher.Start();
+                MessageBox.Show(_mainForm, running ? FreetermStrings.XServerStopped : FreetermStrings.XServerStarted, FreetermStrings.XServer, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                Runtime.MessageCollector.AddExceptionStackTrace("Freeterm toolbar: the X server could not be switched.", ex);
+                MessageBox.Show(_mainForm, ex.Message, FreetermStrings.XServer, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void BuildToolsMenu()
+        {
+            ToolStripItemCollection items = ResetMenu(_btnTools);
             foreach (Image image in _menuImages) image.Dispose();
             _menuImages.Clear();
 
@@ -540,8 +681,16 @@ namespace mRemoteNG.UI.Controls
 
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
+            // Menu items made elsewhere (the saved sessions) come with the system's dark text.
             if (e.ToolStrip == _toolbar) e.TextColor = _toolbar.ForeColor;
+            else if (e.Item.Enabled) e.TextColor = e.Item is ToolStripLabel ? _toolbar.Accent : _toolbar.ForeColor;
             base.OnRenderItemText(e);
+        }
+
+        protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
+        {
+            e.ArrowColor = _toolbar.ForeColor;
+            base.OnRenderArrow(e);
         }
 
         protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)

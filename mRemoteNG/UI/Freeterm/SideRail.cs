@@ -147,7 +147,8 @@ namespace mRemoteNG.UI.Freeterm
         {
             base.OnPaint(e);
             using Pen border = new(_palette.Border);
-            e.Graphics.DrawLine(border, Width - 1, 0, Width - 1, Height);
+            int x = _onRight ? 0 : Width - 1;
+            e.Graphics.DrawLine(border, x, 0, x, Height);
         }
 
         #region Which panel is on screen
@@ -164,6 +165,64 @@ namespace mRemoteNG.UI.Freeterm
             if (ReferenceEquals(shown, _shown)) return;
             _shown = shown;
             Rebuild();
+        }
+
+        #endregion
+
+        #region Side and visibility
+
+        private bool _onRight;
+        private DockContent _beforeHiding;
+
+        /// <summary>Which edge of the window the tabs and their panel are on.</summary>
+        public bool OnRight
+        {
+            get => _onRight;
+            set
+            {
+                if (_onRight == value) return;
+                _onRight = value;
+                Dock = value ? DockStyle.Right : DockStyle.Left;
+                try
+                {
+                    DockContent shown = _tabs.Select(Resolve).FirstOrDefault(panel => IsOnScreen(panel) && !panel.IsFloat);
+                    if (shown != null) shown.DockState = SideState;
+                }
+                catch (Exception ex)
+                {
+                    Runtime.MessageCollector.AddExceptionStackTrace("Side tabs: moving the side pane failed.", ex);
+                }
+
+                Invalidate(true);
+            }
+        }
+
+        private DockState SideState => _onRight ? DockState.DockRight : DockState.DockLeft;
+
+        /// <summary>Hides the tabs together with their panel, or brings both back.</summary>
+        public void SetSidebarVisible(bool visible)
+        {
+            if (Visible == visible) return;
+            try
+            {
+                if (!visible)
+                {
+                    _beforeHiding = _tabs.Select(Resolve).FirstOrDefault(panel => IsOnScreen(panel) && !panel.IsFloat);
+                    _beforeHiding?.Hide();
+                    Visible = false;
+                }
+                else
+                {
+                    Visible = true;
+                    Reveal(_beforeHiding ?? AppWindows.TreeForm, activate: false);
+                }
+            }
+            catch (Exception ex)
+            {
+                Runtime.MessageCollector.AddExceptionStackTrace("Side tabs: showing or hiding the sidebar failed.", ex);
+            }
+
+            RefreshShown();
         }
 
         #endregion
@@ -217,7 +276,11 @@ namespace mRemoteNG.UI.Freeterm
 
                 if (current != null && !placedElsewhere) panel.Show(current.Pane, null);
                 else if (panel.DockPanel != null) panel.Show(_dock);
-                else panel.Show(_dock, DockState.DockLeft);
+                else panel.Show(_dock, SideState);
+
+                // A panel last shown before the sidebar changed sides comes back on the old one.
+                bool docked = panel.DockState == DockState.DockLeft || panel.DockState == DockState.DockRight;
+                if (docked && panel.DockState != SideState) panel.DockState = SideState;
 
                 HideSiblings(panel);
                 if (activate) panel.Activate();
