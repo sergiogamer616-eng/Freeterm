@@ -72,6 +72,8 @@ namespace mRemoteNG.Freeterm.Sftp
                 };
 
                 client.Connect();
+                // Bastions, proxies and firewalls drop connections that stay silent: a keep-alive every half minute prevents it.
+                client.KeepAliveInterval = TimeSpan.FromSeconds(30);
                 return client;
             }
             catch (Exception) when (hostKeyChanged)

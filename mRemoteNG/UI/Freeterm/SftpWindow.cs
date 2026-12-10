@@ -416,6 +416,7 @@ namespace mRemoteNG.UI.Freeterm
                 }
                 catch (Exception ex)
                 {
+                    LogFailure("connecting to " + endpoint.Id, ex);
                     session.Dispose();
                     Post(generation, () =>
                     {
@@ -543,6 +544,7 @@ namespace mRemoteNG.UI.Freeterm
                 }
                 catch (Exception ex)
                 {
+                    LogFailure("listing " + path, ex);
                     Post(generation, () =>
                     {
                         _busy = false;
@@ -710,6 +712,7 @@ namespace mRemoteNG.UI.Freeterm
                 }
                 catch (Exception ex)
                 {
+                    LogFailure("a transfer", ex);
                     result = string.Format(FreetermStrings.SftpFailed, ex.Message);
                 }
 
@@ -732,6 +735,10 @@ namespace mRemoteNG.UI.Freeterm
             _transferCancel = null;
         }
 
+        // The status line only has room for the message; the log keeps the whole error for later.
+        private static void LogFailure(string what, Exception ex) =>
+            Runtime.MessageCollector.AddExceptionStackTrace("File panel: " + what + " failed.", ex);
+
         private void RunQuick(Action<SftpSession> work)
         {
             SftpSession session = _session;
@@ -743,7 +750,7 @@ namespace mRemoteNG.UI.Freeterm
             {
                 string error = null;
                 try { work(session); }
-                catch (Exception ex) { error = ex.Message; }
+                catch (Exception ex) { error = ex.Message; LogFailure("a file operation", ex); }
                 Post(generation, () =>
                 {
                     _busy = false;
@@ -808,6 +815,7 @@ namespace mRemoteNG.UI.Freeterm
                 }
                 catch (Exception ex)
                 {
+                    LogFailure("opening " + path + " in the editor", ex);
                     Post(generation, () => _lblStatus.Text = string.Format(FreetermStrings.SftpCannotEdit, ex.Message));
                 }
             });

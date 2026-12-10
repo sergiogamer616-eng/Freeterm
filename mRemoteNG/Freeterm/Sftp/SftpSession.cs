@@ -264,8 +264,31 @@ namespace mRemoteNG.Freeterm.Sftp
             }
         }
 
-        private SftpClient Client() =>
-            _client is { IsConnected: true } ? _client : throw new InvalidOperationException("The file panel is not connected.");
+        private readonly object _reconnectLock = new();
+
+        // The connection in use. One that was dropped (idle timeout, network change) is opened again
+        // here, so the operation that found it closed still goes through.
+        private SftpClient Client()
+        {
+            SftpClient client = _client;
+            if (client is { IsConnected: true }) return client;
+            if (client == null) throw new InvalidOperationException("The file panel is not connected.");
+
+            lock (_reconnectLock)
+            {
+                if (_client is { IsConnected: true }) return _client;
+                if (_client == null) throw new InvalidOperationException("The file panel is not connected.");
+                SftpClient fresh = SshConnector.Connect(_endpoint, _knownHosts, info => new SftpClient(info));
+                SftpClient old = _client;
+                _client = fresh;
+                Reconnections++;
+                try { old.Dispose(); } catch (Exception) { /* it was broken already */ }
+                return fresh;
+            }
+        }
+
+        /// <summary>How many times a dropped connection was opened again.</summary>
+        public int Reconnections { get; private set; }
 
         private static string Permissions(ISftpFile file)
         {
