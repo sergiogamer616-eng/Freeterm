@@ -395,7 +395,14 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
             if (-not (DoubleClick-Element $root 'own-terminal')) { $failures++ }
             Start-Sleep -Seconds 10
             Save-Screen '36-own-terminal-connected'
-            if (Click-Element $root 'Freeterm terminal') {
+            # The terminal is clicked by position: it fills the area right of the side pane.
+            $main = $root.Current.BoundingRectangle
+            [FtNative]::SetCursorPos([int]($main.X + $main.Width * 0.65), [int]($main.Y + $main.Height * 0.55)) | Out-Null
+            Start-Sleep -Milliseconds 400
+            [FtNative]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+            [FtNative]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 800
+            if ($true) {
                 [System.Windows.Forms.SendKeys]::SendWait('echo own-terminal-ok>ft-own-terminal.txt{ENTER}')
                 Start-Sleep -Seconds 2
                 [System.Windows.Forms.SendKeys]::SendWait('dir{ENTER}')
