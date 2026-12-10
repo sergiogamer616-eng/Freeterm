@@ -37,6 +37,9 @@ namespace mRemoteNG.UI.Freeterm.Toolbox
 
             List<ToolEntry> tools = new()
             {
+                new(system, FreetermStrings.ToolPackages, "", () => ShowList("packages", Packages)),
+                new(system, string.Format(FreetermStrings.ToolXDesktop, "Jwm"), "", () => StartXDesktop("jwm")),
+                new(system, string.Format(FreetermStrings.ToolXDesktop, "Twm"), "", () => StartXDesktop("twm")),
                 new(system, FreetermStrings.ToolHardware, "", () => ShowList("hardware", Hardware)),
                 new(system, FreetermStrings.ToolProcesses, "", () => ShowList("processes", Processes)),
                 new(system, FreetermStrings.ToolCmdAdmin, "", () => RunElevated("cmd.exe")),
@@ -120,7 +123,75 @@ namespace mRemoteNG.UI.Freeterm.Toolbox
             }
         }
 
+        private static void StartXDesktop(string windowManager)
+        {
+            IWin32Window owner = FrmMain.Default;
+            if (mRemoteNG.Freeterm.XServerLauncher.FindExecutable() == null)
+            {
+                ToggleXServer(); // explains that VcXsrv is missing and offers its download page
+                return;
+            }
+
+            if (!mRemoteNG.Freeterm.XDesktop.IsInstalledInWsl(windowManager))
+            {
+                MessageBox.Show(owner, string.Format(FreetermStrings.XDesktopNeedsWsl, windowManager), FreetermStrings.XServer, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            mRemoteNG.Freeterm.XDesktop.Start(windowManager);
+        }
+
         #region Listing tools
+
+        private static string RunWinget(string arguments, CancellationToken cancel)
+        {
+            ProcessStartInfo info = new("winget.exe", arguments)
+            {
+                UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true,
+                StandardOutputEncoding = System.Text.Encoding.UTF8,
+            };
+            using Process winget = Process.Start(info) ?? throw new InvalidOperationException("winget could not be started.");
+            using CancellationTokenRegistration stop = cancel.Register(() => { try { winget.Kill(true); } catch (Exception) { /* already gone */ } });
+            string output = winget.StandardOutput.ReadToEnd();
+            winget.WaitForExit(60000);
+            cancel.ThrowIfCancellationRequested();
+            return output;
+        }
+
+        private static ListToolDefinition Packages() => new()
+        {
+            Title = FreetermStrings.ToolPackages,
+            InputLabel = FreetermStrings.PackagesSearch,
+            Columns = new[] { (FreetermStrings.SftpName, 300), ("Id", 250), (FreetermStrings.PackagesVersion, 110), (FreetermStrings.PackagesSource, 80) },
+            Load = (input, add, cancel) =>
+            {
+                // With nothing typed the list is what is installed; with text it is a search of the catalogue.
+                // No quotes, and no backslash that could swallow the closing one.
+                string query = input.Replace("\"", string.Empty).Trim().TrimEnd('\\');
+                string arguments = query.Length == 0
+                    ? "list --accept-source-agreements --disable-interactivity"
+                    : $"search \"{query}\" --accept-source-agreements --disable-interactivity";
+                string output;
+                try { output = RunWinget(arguments, cancel); }
+                catch (Win32Exception) { throw new InvalidOperationException(FreetermStrings.PackagesNoWinget); }
+                foreach (WingetPackage package in WingetParser.Parse(output))
+                    add(new[] { package.Name, package.Id, package.Version, package.Source });
+            },
+            RowActions = new (string, Func<string[], bool>)[]
+            {
+                (FreetermStrings.PackagesInstall, row => RunWingetVisible("install", row[1])),
+                (FreetermStrings.PackagesUpgrade, row => RunWingetVisible("upgrade", row[1])),
+                (FreetermStrings.PackagesUninstall, row => RunWingetVisible("uninstall", row[1])),
+            },
+        };
+
+        // Installs and removals run in a console the user can see: winget shows licences, progress and its own prompts there.
+        private static bool RunWingetVisible(string verb, string id)
+        {
+            if (!WingetParser.IsSafeId(id)) throw new InvalidOperationException(FreetermStrings.PackagesBadId);
+            Process.Start(new ProcessStartInfo("cmd.exe", $"/k winget {verb} --id {id} --exact") { UseShellExecute = true })?.Dispose();
+            return false;
+        }
 
         private static ListToolDefinition Hardware() => new()
         {

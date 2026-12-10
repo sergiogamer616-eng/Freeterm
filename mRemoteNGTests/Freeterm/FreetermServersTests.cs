@@ -247,3 +247,57 @@ public class FreetermViewTests
     public void TerminalsAreSharedOutAmongTheAreas(int terminals, SplitMode mode, int[] expected) =>
         Assert.That(TerminalSplit.Distribute(terminals, mode), Is.EqualTo(expected));
 }
+
+public class FreetermPackagesAndXDesktopTests
+{
+    private const string SearchOutput =
+        "   -\r   \\\r                                        \rNombre                 Id                       Versión   Coincidencia  Origen\r\n" +
+        "---------------------------------------------------------------------------------\r\n" +
+        "PuTTY                  PuTTY.PuTTY              0.83.0.0                winget\r\n" +
+        "WinSCP                 WinSCP.WinSCP            6.5.3     Tag: ssh      winget\r\n" +
+        "Un nombre muy largo…   Editor.Con.Id.Cortado…   1.0                     winget\r\n" +
+        "Notepad++              Notepad++.Notepad++      8.8.1                   winget\r\n";
+
+    [Test]
+    public void WingetTablesAreReadByColumnPosition()
+    {
+        var packages = mRemoteNG.Freeterm.Toolbox.WingetParser.Parse(SearchOutput);
+        Assert.That(packages.Select(p => p.Id), Is.EqualTo(new[] { "PuTTY.PuTTY", "WinSCP.WinSCP", "Notepad++.Notepad++" }));
+        Assert.That(packages[0], Is.EqualTo(new mRemoteNG.Freeterm.Toolbox.WingetPackage("PuTTY", "PuTTY.PuTTY", "0.83.0.0", "winget")));
+        Assert.That(packages[1].Version, Is.EqualTo("6.5.3"));
+        Assert.That(mRemoteNG.Freeterm.Toolbox.WingetParser.Parse("No se encontró ningún paquete."), Is.Empty);
+    }
+
+    [TestCase("Git.Git", true)]
+    [TestCase("Notepad++.Notepad++", true)]
+    [TestCase("a & calc", false)]
+    [TestCase("Cortado…", false)]
+    [TestCase("-flag", false)]
+    [TestCase("", false)]
+    public void OnlyPlainIdsReachTheCommandLine(string id, bool safe) =>
+        Assert.That(mRemoteNG.Freeterm.Toolbox.WingetParser.IsSafeId(id), Is.EqualTo(safe));
+
+    [Test]
+    public void TheXauthorityFileHoldsOneWildcardCookie()
+    {
+        byte[] cookie = Enumerable.Range(1, 16).Select(i => (byte)i).ToArray();
+        byte[] expected = new byte[] { 0xFF, 0xFF, 0, 0, 0, 1, (byte)'1', 0, 18 }
+            .Concat(Encoding.ASCII.GetBytes("MIT-MAGIC-COOKIE-1")).Concat(new byte[] { 0, 16 }).Concat(cookie).ToArray();
+        Assert.That(XDesktop.BuildXauthority(1, cookie), Is.EqualTo(expected));
+    }
+
+    [TestCase(@"C:\Users\Sergio\AppData\Local\Freeterm\x11\display1.xauth", "/mnt/c/Users/Sergio/AppData/Local/Freeterm/x11/display1.xauth")]
+    [TestCase(@"d:\x", "/mnt/d/x")]
+    [TestCase(@"\\server\share\x", null)]
+    [TestCase("", null)]
+    public void WindowsPathsBecomeWslPaths(string windows, string expected) => Assert.That(XDesktop.ToWslPath(windows), Is.EqualTo(expected));
+
+    [Test]
+    public void TheWslCommandTriesLocalhostThenTheGateway()
+    {
+        string command = XDesktop.BuildWslCommand("twm", "/mnt/c/Users/O'Neil/display1.xauth", 1);
+        Assert.That(command, Does.StartWith(@"export XAUTHORITY='/mnt/c/Users/O'\''Neil/display1.xauth'; "));
+        Assert.That(command, Does.EndWith("DISPLAY=127.0.0.1:1 twm || DISPLAY=${H:-127.0.0.1}:1 twm"));
+        Assert.Throws<ArgumentException>(() => XDesktop.BuildWslCommand("twm; rm -rf ~", "/x", 1));
+    }
+}

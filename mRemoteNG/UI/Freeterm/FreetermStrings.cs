@@ -339,6 +339,18 @@ namespace mRemoteNG.UI.Freeterm
         public static string CaptureSaved => Spanish ? "Captura guardada para Wireshark en {0}" : "Capture saved for Wireshark in {0}";
         public static string CaptureEmpty => Spanish ? "La captura no produjo ningún archivo. Puede que pktmon no esté disponible en esta versión de Windows." : "The capture produced no file. pktmon may not be available on this version of Windows.";
 
+        public static string ToolPackages => Spanish ? "Gestor de paquetes (winget)" : "Packages manager (winget)";
+        public static string ToolXDesktop => Spanish ? "Escritorio X11 con {0}" : "X11 window with {0}";
+        public static string XDesktopNeedsWsl => Spanish ? "Hace falta {0} en tu distribución WSL predeterminada. Abre una sesión WSL y ejecuta:\n\nsudo apt install {0}" : "{0} is needed in your default WSL distribution. Open a WSL session and run:\n\nsudo apt install {0}";
+        public static string PackagesSearch => Spanish ? "Buscar (vacío: instalados):" : "Search (empty: installed):";
+        public static string PackagesVersion => Spanish ? "Versión" : "Version";
+        public static string PackagesSource => Spanish ? "Origen" : "Source";
+        public static string PackagesInstall => Spanish ? "Instalar" : "Install";
+        public static string PackagesUpgrade => Spanish ? "Actualizar" : "Upgrade";
+        public static string PackagesUninstall => Spanish ? "Desinstalar" : "Uninstall";
+        public static string PackagesNoWinget => Spanish ? "winget no está disponible en este equipo. Viene con «Instalador de aplicación», en Microsoft Store." : "winget is not available on this computer. It comes with \"App Installer\", in the Microsoft Store.";
+        public static string PackagesBadId => Spanish ? "Este paquete no tiene un identificador completo; búscalo por su nombre para poder instalarlo." : "This package has no complete id; search for it by name to install it.";
+
         public static string HomeHint => Spanish
             ? "Para conectar rápido, escribe usuario@servidor en la barra de conexión rápida y pulsa Intro."
             : "To connect quickly, type user@host in the quick connect bar and press Enter.";
