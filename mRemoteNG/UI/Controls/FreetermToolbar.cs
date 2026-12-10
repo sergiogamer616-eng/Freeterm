@@ -380,7 +380,7 @@ namespace mRemoteNG.UI.Controls
         {
             ToolStripItemCollection items = _btnTools.DropDownItems;
             // The drop-down is its own window with its own renderer; give it the toolbar's colours.
-            _btnTools.DropDown.Renderer = new ToolStripProfessionalRenderer(new FreetermMenuColors(this)) { RoundedEdges = false };
+            _btnTools.DropDown.Renderer = new FreetermMenuRenderer(this);
             _btnTools.DropDown.BackColor = MenuBack;
             _btnTools.DropDown.ForeColor = ForeColor;
             foreach (ToolStripItem old in items.Cast<ToolStripItem>().ToList()) old.Dispose();
@@ -491,6 +491,34 @@ namespace mRemoteNG.UI.Controls
         public override Color MenuItemSelectedGradientEnd => _toolbar.MenuHover;
         public override Color SeparatorDark => _toolbar.MenuBorder;
         public override Color SeparatorLight => _toolbar.MenuBack;
+    }
+
+    /// <summary>
+    /// Paints the toolbar's drop-down menus. The icon column is filled with the menu colour by
+    /// hand: the stock renderer leaves it light under a dark theme, which hides light icons.
+    /// </summary>
+    [SupportedOSPlatform("windows")]
+    internal sealed class FreetermMenuRenderer : ToolStripProfessionalRenderer
+    {
+        private readonly FreetermToolbar _toolbar;
+
+        public FreetermMenuRenderer(FreetermToolbar toolbar) : base(new FreetermMenuColors(toolbar))
+        {
+            _toolbar = toolbar;
+            RoundedEdges = false;
+        }
+
+        protected override void OnRenderImageMargin(ToolStripRenderEventArgs e)
+        {
+            using SolidBrush brush = new(_toolbar.MenuBack);
+            e.Graphics.FillRectangle(brush, e.AffectedBounds);
+        }
+
+        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+        {
+            using SolidBrush brush = new(_toolbar.MenuBack);
+            e.Graphics.FillRectangle(brush, e.AffectedBounds);
+        }
     }
 
     /// <summary>

@@ -205,11 +205,16 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
         Start-Sleep -Seconds 6
         Save-Screen '10-e2e-connecting'
 
-        # PuTTY asks to trust a server it has not seen before.
-        $alert = $null
-        foreach ($window in $desktop.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
-            if ($window.Current.Name -like '*Security Alert*') { $alert = $window; break }
+        # PuTTY asks to trust a server it has not seen before. Its window belongs to the embedded
+        # terminal, so it is looked for among all windows, not only the top-level ones.
+        function Find-Window([string]$title) {
+            foreach ($window in $desktop.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window)))) {
+                if ($window.Current.Name -like $title) { return $window }
+            }
+            return $null
         }
+        $alert = Find-Window '*Security Alert*'
         if ($null -ne $alert) {
             Log "host key prompt: '$($alert.Current.Name)'"
             if (-not (Click-Element $alert 'Accept')) { [System.Windows.Forms.SendKeys]::SendWait('%a') }
@@ -220,13 +225,6 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
         Save-Screen '12-e2e-file-panel'
 
         # Macros: record a command typed in the terminal, save it and play it back.
-        function Find-Window([string]$title) {
-            foreach ($window in $desktop.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-                (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window)))) {
-                if ($window.Current.Name -like $title) { return $window }
-            }
-            return $null
-        }
         if (-not (Click-Element $root 'Macros')) { $failures++ }
         Save-Screen '13-macros-panel'
         if (Click-Element $root 'Record new macro') {

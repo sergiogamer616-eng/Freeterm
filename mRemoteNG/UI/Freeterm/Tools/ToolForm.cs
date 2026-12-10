@@ -61,6 +61,17 @@ namespace mRemoteNG.UI.Freeterm.Toolbox
         {
             base.OnLoad(e);
             ApplyPalette();
+            CenterOnOwner();
+        }
+
+        // "Centre on parent" only works for modal windows, so a tool window is placed by hand.
+        private void CenterOnOwner()
+        {
+            if (Modal || Owner == null || Owner.WindowState == FormWindowState.Minimized) return;
+            Rectangle area = Screen.FromControl(Owner).WorkingArea;
+            Rectangle owner = Owner.Bounds;
+            int x = owner.Left + (owner.Width - Width) / 2, y = owner.Top + (owner.Height - Height) / 2;
+            Location = new Point(Math.Clamp(x, area.Left, Math.Max(area.Left, area.Right - Width)), Math.Clamp(y, area.Top, Math.Max(area.Top, area.Bottom - Height)));
         }
 
         protected void ApplyPalette()
