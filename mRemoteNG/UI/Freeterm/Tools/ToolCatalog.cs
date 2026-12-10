@@ -45,6 +45,7 @@ namespace mRemoteNG.UI.Freeterm.Toolbox
                 new(system, FreetermStrings.ToolCmdAdmin, "", () => RunElevated("cmd.exe")),
                 new(system, FreetermStrings.ToolPowerShellAdmin, "", () => RunElevated("powershell.exe")),
                 new(system, FreetermStrings.XServer, "", ToggleXServer),
+                new(system, FreetermStrings.PasswordManager, "", () => ToolForm.ShowSingle("passwords", () => new PasswordManagerForm())),
 
                 new(office, FreetermStrings.ToolTextEditor, "", () => new TextEditorForm().Show(FrmMain.Default)),
                 new(office, FreetermStrings.ToolDiff, "", () => ToolForm.ShowSingle("diff", () => new DiffForm())),

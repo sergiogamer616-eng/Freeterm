@@ -279,6 +279,7 @@ namespace mRemoteNG.UI.Freeterm
             _txtComments.AccessibleName = FreetermStrings.Comments;
 
             _txtPassword.UseSystemPasswordChar = true;
+            if (NeverSavePasswords) _txtPassword.PlaceholderText = FreetermStrings.PolicyNeverHint;
             _numPort.Minimum = 1;
             _numPort.Maximum = 65535;
             _numPort.ValueChanged += (_, _) => { if (!_loading) _portTouched = true; };
@@ -576,7 +577,7 @@ namespace mRemoteNG.UI.Freeterm
 
                 _txtHost.Text = connection.Hostname ?? string.Empty;
                 _txtUser.Text = connection.Username ?? string.Empty;
-                _txtPassword.Text = connection.Password ?? string.Empty;
+                _txtPassword.Text = NeverSavePasswords ? string.Empty : connection.Password ?? string.Empty;
                 int port = isNew ? DefaultPort(_protocol) : connection.Port;
                 _numPort.Value = Math.Clamp(port, 1, 65535);
                 _portTouched = !isNew && port != DefaultPort(_protocol);
@@ -690,7 +691,7 @@ namespace mRemoteNG.UI.Freeterm
             _lblHost.Text = _protocol == ProtocolType.WSL ? FreetermStrings.Distribution : FreetermStrings.Host;
             _numPort.Enabled = !local;
             _lblPort.Enabled = !local;
-            _txtPassword.Enabled = _protocol != ProtocolType.WSL;
+            _txtPassword.Enabled = _protocol != ProtocolType.WSL && !NeverSavePasswords;
 
             bool putty = IsPuttyProtocol(_protocol);
             _hdrSsh.Visible = ssh;
@@ -705,6 +706,13 @@ namespace mRemoteNG.UI.Freeterm
 
             ClearError();
         }
+
+        // With the "never save" policy the box is switched off: a password typed there would be thrown away.
+        private static bool NeverSavePasswords =>
+            mRemoteNG.Freeterm.FreetermSettings.Current.PasswordPolicy == mRemoteNG.Freeterm.Passwords.PasswordSavePolicy.Never;
+
+        private bool AskToStorePassword() =>
+            MessageBox.Show(this, FreetermStrings.PolicyAskQuestion, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
 
         private static int DefaultPort(ProtocolType protocol) => protocol switch
         {
@@ -862,7 +870,14 @@ namespace mRemoteNG.UI.Freeterm
             _connection.Protocol = _protocol;
             _connection.Hostname = host;
             _connection.Username = user;
-            if (_txtPassword.Enabled) _connection.Password = _txtPassword.Text;
+            if (_txtPassword.Enabled)
+            {
+                // A password that was already stored, or an emptied box, is not a new decision to take.
+                string typed = _txtPassword.Text;
+                bool newlyTyped = typed.Length > 0 && typed != (_connection.Password ?? string.Empty);
+                if (!newlyTyped || mRemoteNG.Freeterm.Passwords.PasswordVault.ShouldStore(mRemoteNG.Freeterm.FreetermSettings.Current.PasswordPolicy, AskToStorePassword))
+                    _connection.Password = typed;
+            }
             if (_numPort.Enabled) _connection.Port = (int)_numPort.Value;
             _connection.Name = name;
 

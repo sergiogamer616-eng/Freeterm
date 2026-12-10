@@ -363,6 +363,50 @@ namespace mRemoteNG.UI.Freeterm
         public static string StatusUser => Spanish ? "Usuario (sesiones abiertas en el servidor)" : "User (sessions open on the server)";
         public static string StatusDisk => Spanish ? "Ocupación del disco" : "Disk use";
 
+        // Password manager
+        public static string PasswordManager => Spanish ? "Gestión de contraseñas" : "Passwords management";
+        public static string PasswordsShow => Spanish ? "Mostrar contraseñas" : "Show passwords";
+        public static string PasswordsHide => Spanish ? "Ocultar contraseñas" : "Hide passwords";
+        public static string PasswordsDelete => Spanish ? "Borrar la seleccionada" : "Delete selected";
+        public static string PasswordsDeleteAll => Spanish ? "Borrar todas" : "Delete all";
+        public static string PasswordsExport => Spanish ? "Exportar a archivo…" : "Export to file…";
+        public static string PasswordsDeleteConfirm => Spanish ? "Se va a borrar la contraseña guardada de {0} sesión(es). Las sesiones no se borran. ¿Continuar?" : "The saved password of {0} session(s) will be deleted. The sessions themselves are kept. Continue?";
+        public static string PasswordsDeleteAllConfirm => Spanish ? "Se van a borrar las {0} contraseñas guardadas. Las sesiones no se borran. ¿Continuar?" : "All {0} saved passwords will be deleted. The sessions themselves are kept. Continue?";
+        public static string PasswordsNoMasterWarning => Spanish
+            ? "Atención: hay contraseñas guardadas y no hay contraseña maestra. Mientras no definas una, están cifradas con una clave fija que cualquiera puede conocer: no están protegidas."
+            : "Warning: there are saved passwords and no master password. Until you set one they are encrypted with a fixed key anyone can know: they are not protected.";
+        public static string PasswordsNeedMaster => Spanish
+            ? "Para mostrar o exportar contraseñas hay que escribir antes la contraseña maestra, y todavía no hay ninguna definida.\n\n¿Quieres definirla ahora?"
+            : "Showing or exporting passwords requires typing the master password first, and none has been set yet.\n\nDo you want to set it now?";
+        public static string PasswordsExportWarning => Spanish
+            ? "El archivo exportado contendrá todas las contraseñas SIN CIFRAR: cualquiera que lo abra podrá leerlas.\n\n¿Exportar de todos modos?"
+            : "The exported file will hold every password UNENCRYPTED: anyone who opens it can read them.\n\nExport anyway?";
+        public static string PasswordPolicy => Spanish ? "Al escribir una contraseña en una sesión:" : "When a password is typed in a session:";
+        public static string PolicyAsk => Spanish ? "Preguntar si se guarda" : "Ask whether to save it";
+        public static string PolicyAlways => Spanish ? "Guardarla siempre" : "Always save it";
+        public static string PolicyNever => Spanish ? "No guardarla nunca" : "Never save it";
+        public static string PolicyAskQuestion => Spanish ? "¿Guardar la contraseña de esta sesión para iniciar sesión automáticamente?" : "Save this session's password to log in automatically?";
+        public static string PolicyNeverHint => Spanish ? "No se guardan contraseñas (Gestión de contraseñas)" : "Passwords are not saved (Passwords management)";
+        public static string MasterIsSet => Spanish ? "Contraseña maestra: definida." : "Master password: set.";
+        public static string MasterNotSet => Spanish ? "Contraseña maestra: sin definir." : "Master password: not set.";
+        public static string MasterSet => Spanish ? "Definir contraseña maestra…" : "Set master password…";
+        public static string MasterChange => Spanish ? "Cambiar contraseña maestra…" : "Change master password…";
+        public static string MasterRemove => Spanish ? "Quitar contraseña maestra" : "Remove master password";
+        public static string MasterRemoveConfirm => Spanish
+            ? "Sin contraseña maestra las contraseñas guardadas vuelven a cifrarse con una clave fija y dejan de estar protegidas. ¿Quitarla?"
+            : "Without a master password the saved passwords go back to being encrypted with a fixed key and are no longer protected. Remove it?";
+        public static string MasterVerifyTitle => Spanish ? "Contraseña maestra" : "Master password";
+        public static string MasterSetTitle => Spanish ? "Definir contraseña maestra" : "Set master password";
+        public static string MasterCurrent => Spanish ? "Contraseña maestra" : "Master password";
+        public static string MasterNew => Spanish ? "Nueva contraseña maestra" : "New master password";
+        public static string MasterConfirm => Spanish ? "Repetir la nueva" : "Repeat the new one";
+        public static string MasterWrong => Spanish ? "La contraseña maestra no es correcta." : "The master password is not correct.";
+        public static string MasterEmpty => Spanish ? "Escribe una contraseña maestra." : "Type a master password.";
+        public static string MasterMismatch => Spanish ? "Las dos contraseñas no coinciden." : "The two passwords do not match.";
+        public static string MasterForgetWarning => Spanish
+            ? "Freeterm la pedirá cada vez que arranque. Si la olvidas no hay forma de recuperar las sesiones guardadas."
+            : "Freeterm will ask for it every time it starts. If you forget it there is no way to recover the saved sessions.";
+
         public static string HomeHint => Spanish
             ? "Para conectar rápido, escribe usuario@servidor en la barra de conexión rápida y pulsa Intro."
             : "To connect quickly, type user@host in the quick connect bar and press Enter.";

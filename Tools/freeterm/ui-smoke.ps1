@@ -332,6 +332,58 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
                 Start-Sleep -Seconds 1
             }
         }
+
+        # A second session that logs in with a saved user and password (a throwaway account with a
+        # made-up password created by the workflow). The password is never written to this log.
+        if ($env:FREETERM_PW_USER -and $env:FREETERM_PW_PASS) {
+            Log "password login test as $($env:FREETERM_PW_USER)"
+            if (-not (Click-Element $root 'Sessions tab')) { $failures++ }
+            if (-not (Click-Element $root 'Session')) { $failures++ }
+            Start-Sleep -Seconds 2
+            $dialog = $desktop.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $dialogCondition)
+            if ($null -eq $dialog) { Log 'session dialog NOT FOUND (password login)'; $failures++ }
+            else {
+                if (-not (Set-EditValue $dialog 'Remote host' $env:FREETERM_SFTP_HOST)) { $failures++ }
+                if (-not (Set-EditValue $dialog 'Username' $env:FREETERM_PW_USER)) { $failures++ }
+                if (-not (Set-EditValue $dialog 'Password' $env:FREETERM_PW_PASS)) { $failures++ }
+                if (-not (Click-Element $dialog 'OK')) { $failures++ }
+                Start-Sleep -Seconds 1
+                Save-Screen '30-password-policy-ask'
+                # The default policy asks before keeping a typed password.
+                if (-not (Click-Visible 'Yes')) { $failures++ }
+                Start-Sleep -Seconds 2
+                if (-not (DoubleClick-Element $root "$($env:FREETERM_SFTP_HOST) ($($env:FREETERM_PW_USER))")) { $failures++ }
+                Start-Sleep -Seconds 25
+                Save-Screen '31-password-login'
+            }
+        } else { Log 'no test account: password login test skipped' }
+
+        # Passwords management: the list (passwords hidden), the master password dialog, and the
+        # refusal to show anything while no master password is set.
+        if ((Click-Element $root 'Tools') -and (Click-Visible 'Passwords management')) {
+            Start-Sleep -Seconds 2
+            Save-Screen '32-passwords-management'
+            $passwords = Find-Window 'Passwords management'
+            if ($null -eq $passwords) { Log 'passwords window NOT FOUND'; $failures++ }
+            else {
+                if (Click-Element $passwords 'Set master password…') {
+                    Start-Sleep -Seconds 1
+                    Save-Screen '33-master-password-dialog'
+                    $master = Find-Window 'Set master password'
+                    if ($null -eq $master) { Log 'master password dialog NOT FOUND'; $failures++ }
+                    elseif (-not (Click-Element $master 'Cancel')) { $failures++ }
+                } else { $failures++ }
+                if ($env:FREETERM_PW_USER) {
+                    if (-not (Click-Element $passwords 'Show passwords')) { $failures++ }
+                    Start-Sleep -Seconds 1
+                    Save-Screen '34-passwords-need-master'
+                    if (-not (Click-Visible 'No')) { $failures++ }
+                    Start-Sleep -Seconds 1
+                    if ($null -ne (Find-Element $passwords 'Hide passwords')) { Log 'passwords were shown WITHOUT a master password'; $failures++ }
+                }
+                try { $passwords.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close() } catch { Log "closing passwords failed: $_" }
+            }
+        } else { $failures++ }
     }
 } else { Log 'no test SSH server: end-to-end connection test skipped' }
 
@@ -340,6 +392,14 @@ foreach ($folder in @((Join-Path $env:APPDATA 'Freeterm'), $AppDir)) {
         Copy-Item $_.FullName (Join-Path $OutDir ("app-" + $_.Name)) -Force
         Log "copied log $($_.FullName)"
     }
+}
+
+# No saved password may ever reach a log.
+if ($env:FREETERM_PW_PASS) {
+    foreach ($file in Get-ChildItem -Path $OutDir -File | Where-Object { $_.Extension -in '.log', '.json', '.txt' }) {
+        if (Select-String -Path $file.FullName -SimpleMatch -Pattern $env:FREETERM_PW_PASS -Quiet) { Log "the test password was found in $($file.Name)"; $failures++ }
+    }
+    Log 'checked the logs for the test password'
 }
 
 Log "toolbar elements missing or unclickable: $failures"
