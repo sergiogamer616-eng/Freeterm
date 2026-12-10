@@ -372,6 +372,40 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
             }
         } else { Log 'no test account: password login test skipped' }
 
+        # Freeterm's own terminal: a session that uses it, a command typed into it, and proof that
+        # the command ran on the server (it leaves a file in the user's home folder).
+        $proof = Join-Path $env:USERPROFILE 'ft-own-terminal.txt'
+        Remove-Item $proof -ErrorAction SilentlyContinue
+        if (-not (Click-Element $root 'Sessions tab')) { $failures++ }
+        if (-not (Click-Element $root 'Session')) { $failures++ }
+        Start-Sleep -Seconds 2
+        $dialog = $desktop.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $dialogCondition)
+        if ($null -eq $dialog) { Log 'session dialog NOT FOUND (own terminal)'; $failures++ }
+        else {
+            if (-not (Set-EditValue $dialog 'Remote host' $env:FREETERM_SFTP_HOST)) { $failures++ }
+            if (-not (Set-EditValue $dialog 'Username' $env:FREETERM_SFTP_USER)) { $failures++ }
+            if (-not (Set-EditValue $dialog 'Private key' $env:FREETERM_SFTP_KEY)) { $failures++ }
+            if (-not (Click-Element $dialog 'Terminal')) { $failures++ }
+            if (-not (Click-Element $dialog "Use Freeterm's own terminal (new, being tested)")) { $failures++ }
+            Save-Screen '35-own-terminal-option'
+            if (-not (Click-Element $dialog 'Bookmark')) { $failures++ }
+            if (-not (Set-EditValue $dialog 'Session name' 'own-terminal')) { $failures++ }
+            if (-not (Click-Element $dialog 'OK')) { $failures++ }
+            Start-Sleep -Seconds 2
+            if (-not (DoubleClick-Element $root 'own-terminal')) { $failures++ }
+            Start-Sleep -Seconds 10
+            Save-Screen '36-own-terminal-connected'
+            if (Click-Element $root 'Freeterm terminal') {
+                [System.Windows.Forms.SendKeys]::SendWait('echo own-terminal-ok>ft-own-terminal.txt{ENTER}')
+                Start-Sleep -Seconds 2
+                [System.Windows.Forms.SendKeys]::SendWait('dir{ENTER}')
+                Start-Sleep -Seconds 3
+                Save-Screen '37-own-terminal-typed'
+                if ((Test-Path $proof) -and ((Get-Content $proof -Raw) -match 'own-terminal-ok')) { Log 'own terminal: the typed command ran on the server' }
+                else { Log 'own terminal: the typed command did NOT run'; $failures++ }
+            } else { $failures++ }
+        }
+
         # The settings window: every tab, then hide a toolbar button, see it gone, and restore it.
         if (Click-Element $root 'Settings') {
             Start-Sleep -Seconds 2

@@ -41,6 +41,8 @@ namespace mRemoteNG.Connection.Protocol
                 case ProtocolType.SSH2:
                     if (connectionInfo.TerminalBackend == TerminalBackend.WindowsTerminal)
                         return new ProtocolTerminal(connectionInfo, forceSsh: true);
+                    if (connectionInfo.TerminalBackend == TerminalBackend.Freeterm)
+                        return new mRemoteNG.UI.Freeterm.Terminal.ProtocolFreetermSsh();
                     return new ProtocolSSH2();
                 case ProtocolType.Telnet:
                     return new ProtocolTelnet();

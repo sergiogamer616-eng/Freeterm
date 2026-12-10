@@ -15,6 +15,10 @@ namespace mRemoteNG.Connection.Protocol.Terminal
         PuttyNg = 0,
 
         [LocalizedAttributes.LocalizedDescription(nameof(Language.TerminalBackendWindowsTerminal))]
-        WindowsTerminal = 1
+        WindowsTerminal = 1,
+
+        /// <summary>Freeterm's own terminal: Freeterm makes the SSH connection and draws the text.</summary>
+        [System.ComponentModel.Description("Freeterm")]
+        Freeterm = 2
     }
 }

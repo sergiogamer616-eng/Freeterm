@@ -443,6 +443,15 @@ namespace mRemoteNG.UI.Freeterm
             ? "Las opciones heredadas de mRemoteNG (arranque y salida, pestañas, conexiones, credenciales, seguridad, copias de seguridad…) siguen en su ventana de siempre."
             : "The options inherited from mRemoteNG (startup and exit, tabs, connections, credentials, security, backups…) are still in their usual window.";
 
+        // Freeterm's own terminal
+        public static string UseOwnTerminal => Spanish ? "Usar el terminal propio de Freeterm (nuevo, en pruebas)" : "Use Freeterm's own terminal (new, being tested)";
+        public static string TerminalConnecting => Spanish ? "Conectando con {0}:{1}…" : "Connecting to {0}:{1}…";
+        public static string TerminalFailed => Spanish ? "No se pudo conectar: {0}" : "Could not connect: {0}";
+        public static string TerminalLost => Spanish ? "Conexión perdida: {0}" : "Connection lost: {0}";
+        public static string TerminalNoJumpHost => Spanish
+            ? "El terminal propio todavía no admite la pasarela SSH (host de salto). Desmarca «terminal propio» en esta sesión para usar PuTTY."
+            : "Freeterm's own terminal does not support the SSH gateway (jump host) yet. Untick \"own terminal\" in this session to use PuTTY.";
+
         public static string HomeHint => Spanish
             ? "Para conectar rápido, escribe usuario@servidor en la barra de conexión rápida y pulsa Intro."
             : "To connect quickly, type user@host in the quick connect bar and press Enter.";

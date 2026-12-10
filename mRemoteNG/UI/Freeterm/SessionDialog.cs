@@ -68,6 +68,7 @@ namespace mRemoteNG.UI.Freeterm
         private readonly Label _lblPreview = new();
         private readonly ComboBox _cboTerminalType = new();
         private readonly CheckBox _chkBackspace = new();
+        private readonly CheckBox _chkOwnTerminal = new();
         private readonly CheckBox _chkLog = new();
         private readonly TextBox _txtLog = new();
         private readonly Button _btnBrowseLog = new();
@@ -404,6 +405,13 @@ namespace mRemoteNG.UI.Freeterm
             _chkBackspace.Margin = new Padding(0, 0, 0, 8);
             AddRow(grid, null, _chkBackspace);
 
+            _chkOwnTerminal.Text = FreetermStrings.UseOwnTerminal;
+            _chkOwnTerminal.AccessibleName = FreetermStrings.UseOwnTerminal;
+            _chkOwnTerminal.AutoSize = true;
+            _chkOwnTerminal.ForeColor = _palette.Text;
+            _chkOwnTerminal.Margin = new Padding(0, 0, 0, 8);
+            AddRow(grid, null, _chkOwnTerminal);
+
             _chkLog.Text = FreetermStrings.LogToFile;
             _chkLog.AutoSize = true;
             _chkLog.ForeColor = _palette.Text;
@@ -639,6 +647,7 @@ namespace mRemoteNG.UI.Freeterm
 
                 _cboTerminalType.Text = _terminal.TerminalType;
                 _chkBackspace.Checked = _terminal.BackspaceSendsCtrlH;
+                _chkOwnTerminal.Checked = connection.TerminalBackend == mRemoteNG.Connection.Protocol.Terminal.TerminalBackend.Freeterm;
                 _chkLog.Checked = _terminal.LogToFile;
                 _txtLog.Text = _terminal.LogFile;
                 _cboProxyType.SelectedIndex = (int)_terminal.ProxyType;
@@ -693,6 +702,7 @@ namespace mRemoteNG.UI.Freeterm
             _numPort.Enabled = !local;
             _lblPort.Enabled = !local;
             _txtPassword.Enabled = _protocol != ProtocolType.WSL && !NeverSavePasswords;
+            _chkOwnTerminal.Visible = _protocol == ProtocolType.SSH2;
 
             bool putty = IsPuttyProtocol(_protocol);
             _hdrSsh.Visible = ssh;
@@ -895,6 +905,17 @@ namespace mRemoteNG.UI.Freeterm
                 _connection.OpeningCommand = _txtCommand.Text.Trim();
                 string jump = _cboJump.Text.Trim();
                 _connection.SSHTunnelConnectionName = jump == FreetermStrings.None ? string.Empty : jump;
+            }
+
+            // Which terminal shows the session: PuTTY unless Freeterm's own one is ticked (SSH only).
+            bool ownTerminal = _protocol == ProtocolType.SSH2 && _chkOwnTerminal.Checked;
+            bool wasOwnTerminal = _connection.TerminalBackend == mRemoteNG.Connection.Protocol.Terminal.TerminalBackend.Freeterm;
+            if (ownTerminal != wasOwnTerminal)
+            {
+                _connection.Inheritance.TerminalBackend = false;
+                _connection.TerminalBackend = ownTerminal
+                    ? mRemoteNG.Connection.Protocol.Terminal.TerminalBackend.Freeterm
+                    : mRemoteNG.Connection.Protocol.Terminal.TerminalBackend.PuttyNg;
             }
 
             if (IsPuttyProtocol(_protocol) && _terminalManaged)
