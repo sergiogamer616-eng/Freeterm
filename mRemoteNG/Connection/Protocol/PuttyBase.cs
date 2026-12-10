@@ -665,6 +665,19 @@ namespace mRemoteNG.Connection.Protocol
                     }
                 }
 
+                // PuTTY can be gone already: it exits when it cannot reach the host or the user
+                // dismisses its error box, and that also closes the tab. Carrying on would only
+                // fail later with a meaningless "object reference" error.
+                bool puttyGone;
+                try { puttyGone = PuttyProcess.HasExited; }
+                catch (InvalidOperationException) { puttyGone = true; }
+                if (puttyGone || InterfaceControl == null || InterfaceControl.IsDisposed || InterfaceControl.Parent == null)
+                {
+                    Runtime.MessageCollector.AddMessage(MessageClass.WarningMsg,
+                        string.Format(mRemoteNG.UI.Freeterm.FreetermStrings.TerminalClosedEarly, InterfaceControl?.Info?.Hostname ?? string.Empty));
+                    return false;
+                }
+
                 if (!_isPuttyNg)
                 {
                     // Create a container panel with 10px margins on all sides

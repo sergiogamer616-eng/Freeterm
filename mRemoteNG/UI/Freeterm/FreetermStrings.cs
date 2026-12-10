@@ -92,6 +92,10 @@ namespace mRemoteNG.UI.Freeterm
         public static string CopySettings => Spanish ? "Copiar ajustes de la sesión" : "Copy session settings";
         public static string PasteSettings => Spanish ? "Pegar ajustes de la sesión" : "Paste session settings";
 
+        public static string TerminalClosedEarly => Spanish
+            ? "El terminal se cerró antes de completar la conexión con {0}. Suele deberse a que el servidor no es alcanzable (red, VPN o proxy), a un nombre que no resuelve o a que se canceló un aviso de PuTTY."
+            : "The terminal closed before the connection to {0} was established. The usual causes are an unreachable host (network, VPN or proxy), a name that does not resolve, or a PuTTY prompt that was cancelled.";
+
         // File panel
         public static string Files => Spanish ? "Archivos" : "Files";
         public static string FilesTip => Spanish ? "Mostrar el panel de archivos (SFTP)" : "Show the file panel (SFTP)";
