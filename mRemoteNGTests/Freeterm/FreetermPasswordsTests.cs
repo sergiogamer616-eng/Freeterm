@@ -33,8 +33,8 @@ public class FreetermPasswordsTests
         _folder.AddChild(inner);
         inner.AddChild(_inheriting);
         // Other tests switch the default inheritance on for every new session; be explicit here.
-        _withPassword.Inheritance.Password = false;
-        _withoutPassword.Inheritance.Password = false;
+        foreach (ConnectionInfo node in new[] { _folder, inner, _withPassword, _withoutPassword, _inheriting })
+            node.Inheritance.TurnOffInheritanceCompletely();
         _inheriting.Inheritance.Password = true;
     }
 

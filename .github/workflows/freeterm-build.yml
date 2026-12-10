@@ -143,8 +143,8 @@ jobs:
           "FREETERM_SFTP_KEY=$key" | Out-File -FilePath $env:GITHUB_ENV -Append
           Write-Host "sshd running, user $env:USERNAME"
 
-      # A throwaway account with a made-up password, so logging in with a saved user and
-      # password is tested for real. Windows PowerShell: its LocalAccounts module is the reliable one.
+      # A throwaway account with a made-up password on this throwaway machine, so logging in
+      # with a saved user and password is tested for real. Windows PowerShell: its LocalAccounts module is the reliable one.
       - name: Create a test account
         continue-on-error: true
         shell: powershell
@@ -152,7 +152,8 @@ jobs:
           $password = 'Ft-' + [guid]::NewGuid().ToString('N').Substring(0, 16) + '!a'
           Write-Host "::add-mask::$password"
           New-LocalUser -Name ftpw -Password (ConvertTo-SecureString $password -AsPlainText -Force) -PasswordNeverExpires -ErrorAction Stop | Out-Null
-          Add-LocalGroupMember -Group Users -Member ftpw -ErrorAction Stop
+          # The runner's SSH server only lets administrators in (AllowGroups).
+          Add-LocalGroupMember -Group Administrators -Member ftpw -ErrorAction Stop
           [IO.File]::AppendAllText($env:GITHUB_ENV, "FREETERM_PW_USER=ftpw`nFREETERM_PW_PASS=$password`n")
 
       # Start the app on the runner, click through the toolbar and keep screenshots,
