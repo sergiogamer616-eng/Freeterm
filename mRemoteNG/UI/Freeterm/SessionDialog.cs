@@ -647,7 +647,8 @@ namespace mRemoteNG.UI.Freeterm
 
                 _cboTerminalType.Text = _terminal.TerminalType;
                 _chkBackspace.Checked = _terminal.BackspaceSendsCtrlH;
-                _chkOwnTerminal.Checked = connection.TerminalBackend == mRemoteNG.Connection.Protocol.Terminal.TerminalBackend.Freeterm;
+                // A new session uses the own terminal unless it is unticked here.
+                _chkOwnTerminal.Checked = isNew || connection.TerminalBackend == mRemoteNG.Connection.Protocol.Terminal.TerminalBackend.Freeterm;
                 _chkLog.Checked = _terminal.LogToFile;
                 _txtLog.Text = _terminal.LogFile;
                 _cboProxyType.SelectedIndex = (int)_terminal.ProxyType;

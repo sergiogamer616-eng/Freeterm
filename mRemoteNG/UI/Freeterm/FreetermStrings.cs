@@ -444,7 +444,12 @@ namespace mRemoteNG.UI.Freeterm
             : "The options inherited from mRemoteNG (startup and exit, tabs, connections, credentials, security, backups…) are still in their usual window.";
 
         // Freeterm's own terminal
-        public static string UseOwnTerminal => Spanish ? "Usar el terminal propio de Freeterm (nuevo, en pruebas)" : "Use Freeterm's own terminal (new, being tested)";
+        public static string UseOwnTerminal => Spanish ? "Usar el terminal propio de Freeterm (zoom y colores)" : "Use Freeterm's own terminal (zoom and colours)";
+        public static string TerminalStopped => Spanish
+            ? "Sesión detenida. Pulsa R para reconectar o Intro para cerrar la pestaña."
+            : "Session stopped. Press R to reconnect or Enter to close the tab.";
+        public static string StoppedReconnect => Spanish ? "Reconectar (R)" : "Reconnect (R)";
+        public static string StoppedClose => Spanish ? "Cerrar pestaña (Intro)" : "Close tab (Enter)";
         public static string SettingsHighlight => Spanish
             ? "Terminal propio: resaltar palabras de la salida (error, warning, info, OK, True/False, direcciones IP y MAC)"
             : "Own terminal: highlight words of the output (error, warning, info, OK, True/False, IP and MAC addresses)";

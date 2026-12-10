@@ -137,6 +137,9 @@ namespace mRemoteNG.Config.Serializers.MiscSerializers
                 case TypeSftp:
                     connection.Protocol = ProtocolType.SSH2;
                     connection.Icon = "SSH";
+                    // Freeterm's own terminal; a session it cannot show opens in PuTTY by itself.
+                    connection.Inheritance.TerminalBackend = false;
+                    connection.TerminalBackend = mRemoteNG.Connection.Protocol.Terminal.TerminalBackend.Freeterm;
                     FillHostPortUser(connection, fields, 22);
                     string keyPath = ExpandPlaceholders(Field(fields, SshPrivateKeyField));
                     if (keyPath.Length > 0)

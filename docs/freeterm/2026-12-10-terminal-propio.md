@@ -12,7 +12,8 @@ propio, Freeterm hace la conexión SSH y dibuja cada carácter.
 
 Un **tipo de terminal nuevo, elegido por sesión**. La propiedad `TerminalBackend` que ya tiene
 cada sesión (heredada de mRemoteNG: PuTTY o Windows Terminal) gana un tercer valor,
-`Freeterm`. PuTTY sigue siendo el valor por defecto y no se toca. Solo sesiones SSH2.
+`Freeterm`. Solo sesiones SSH2. Desde el 2026-12-10 es el valor habitual de las sesiones SSH;
+ver `2026-12-10-reconexion-y-terminal-por-defecto.md`.
 
 Piezas, todas en `mRemoteNG/Freeterm/Terminal` (lógica, con pruebas) y
 `mRemoteNG/UI/Freeterm/Terminal` (ventana):

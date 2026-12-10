@@ -12,6 +12,7 @@ using System.Drawing;
 using System.IO;
 using System.IO.Pipes;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -754,6 +755,7 @@ namespace mRemoteNG.Connection.Protocol
                 }
 
                 Resize(this, new EventArgs());
+                WatchForStoppedSession();
                 base.Connect();
                 return true;
             }
@@ -770,10 +772,118 @@ namespace mRemoteNG.Connection.Protocol
             }
         }
 
+        #region Freeterm: a session that stopped offers to reconnect
+
+        // PuTTY keeps its window when the connection drops and only renames it "(inactive)".
+        // Freeterm watches for that and shows a strip under the terminal: R reconnects, Enter closes.
+        private System.Windows.Forms.Timer? _stoppedWatch;
+        private mRemoteNG.UI.Freeterm.Terminal.SessionStoppedBar? _stoppedBar;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct GuiThreadInfo
+        {
+            public int cbSize;
+            public int flags;
+            public IntPtr hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret;
+            public int left, top, right, bottom;
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int maxCount);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetGUIThreadInfo(uint idThread, ref GuiThreadInfo info);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsChild(IntPtr hWndParent, IntPtr hWnd);
+
+        private void WatchForStoppedSession()
+        {
+            _stoppedWatch = new System.Windows.Forms.Timer { Interval = 700 };
+            _stoppedWatch.Tick += (_, _) => CheckStoppedSession();
+            _stoppedWatch.Start();
+        }
+
+        private void CheckStoppedSession()
+        {
+            try
+            {
+                bool gone = PuttyHandle == IntPtr.Zero || InterfaceControl == null || InterfaceControl.IsDisposed ||
+                            PuttyProcess == null || PuttyProcess.HasExited;
+                if (gone)
+                {
+                    _stoppedWatch?.Stop();
+                    return;
+                }
+
+                if (_stoppedBar == null)
+                {
+                    StringBuilder title = new(256);
+                    GetWindowText(PuttyHandle, title, title.Capacity);
+                    if (!mRemoteNG.Freeterm.Terminal.StoppedSessionKeys.IsInactivePuttyTitle(title.ToString())) return;
+                    ShowStoppedBar();
+                }
+
+                // Keys typed into the ended terminal go nowhere; while it has the focus they belong to the strip.
+                GuiThreadInfo info = new() { cbSize = Marshal.SizeOf<GuiThreadInfo>() };
+                if (GetGUIThreadInfo(0, ref info) && info.hwndFocus != IntPtr.Zero &&
+                    (info.hwndFocus == PuttyHandle || IsChild(PuttyHandle, info.hwndFocus)))
+                    _stoppedBar?.Focus();
+            }
+            catch (Exception ex)
+            {
+                _stoppedWatch?.Stop();
+                Runtime.MessageCollector.AddExceptionStackTrace("Freeterm: watching for a stopped PuTTY session failed.", ex);
+            }
+        }
+
+        private void ShowStoppedBar()
+        {
+            Runtime.MessageCollector.AddMessage(MessageClass.InformationMsg,
+                $"Freeterm: the PuTTY session to {InterfaceControl.Info?.Hostname} stopped; offering to reconnect.", true);
+            _stoppedBar = new mRemoteNG.UI.Freeterm.Terminal.SessionStoppedBar();
+            _stoppedBar.ReconnectRequested += ReconnectStoppedSession;
+            _stoppedBar.CloseRequested += Close;
+            InterfaceControl.Controls.Add(_stoppedBar);
+            // At the back so it is laid out first and the terminal keeps the rest.
+            _stoppedBar.SendToBack();
+            Resize(this, EventArgs.Empty);
+        }
+
+        private void ReconnectStoppedSession()
+        {
+            InterfaceControl interfaceControl = InterfaceControl;
+            Control? parent = interfaceControl;
+            while (parent != null && parent is not mRemoteNG.UI.Window.ConnectionWindow) parent = parent.Parent;
+            if (parent is not mRemoteNG.UI.Window.ConnectionWindow window)
+            {
+                Runtime.MessageCollector.AddMessage(MessageClass.WarningMsg, "Freeterm: the tab to reconnect has no connection window.", true);
+                return;
+            }
+
+            // Later, not from inside the click: reconnecting closes this tab and the strip with it.
+            Process oldPutty = PuttyProcess;
+            window.BeginInvoke(new Action(() =>
+            {
+                window.Reconnect(interfaceControl);
+                // The ended PuTTY has nothing left to do; do not leave it behind.
+                try { if (oldPutty is { HasExited: false }) oldPutty.Kill(); }
+                catch (Exception) { /* it ended by itself */ }
+            }));
+        }
+
+        #endregion
+
         public override void Focus()
         {
             try
             {
+                if (_stoppedBar is { IsDisposed: false })
+                {
+                    _stoppedBar.Focus();
+                    return;
+                }
+
                 NativeMethods.SetForegroundWindow(PuttyHandle);
             }
             catch (Exception ex)
@@ -794,7 +904,9 @@ namespace mRemoteNG.Connection.Protocol
                     // PuTTYNG 0.70.0.1 and later doesn't have any window borders
                     // Use ClientRectangle to account for padding (for connection frame color)
                     Rectangle clientRect = InterfaceControl.ClientRectangle;
-                    NativeMethods.MoveWindow(PuttyHandle, clientRect.X, clientRect.Y, clientRect.Width, clientRect.Height, true);
+                    // The strip of a stopped session takes the bottom; the terminal keeps the rest.
+                    int reserved = _stoppedBar is { IsDisposed: false, Visible: true } ? _stoppedBar.Height : 0;
+                    NativeMethods.MoveWindow(PuttyHandle, clientRect.X, clientRect.Y, clientRect.Width, Math.Max(1, clientRect.Height - reserved), true);
                 }
                 else
                 {
@@ -810,6 +922,17 @@ namespace mRemoteNG.Connection.Protocol
 
         public override void Close()
         {
+            try
+            {
+                _stoppedWatch?.Stop();
+                _stoppedWatch?.Dispose();
+                _stoppedWatch = null;
+            }
+            catch (Exception)
+            {
+                // the tab is going away anyway
+            }
+
             CleanupTemporaryPrivateKey();
             CleanupEmbeddedPutty();
 

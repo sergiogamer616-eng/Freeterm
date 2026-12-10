@@ -41,8 +41,16 @@ namespace mRemoteNG.Connection.Protocol
                 case ProtocolType.SSH2:
                     if (connectionInfo.TerminalBackend == TerminalBackend.WindowsTerminal)
                         return new ProtocolTerminal(connectionInfo, forceSsh: true);
+                    // Freeterm's own terminal, unless the session needs something only PuTTY does.
                     if (connectionInfo.TerminalBackend == TerminalBackend.Freeterm)
-                        return new mRemoteNG.UI.Freeterm.Terminal.ProtocolFreetermSsh();
+                    {
+                        var obstacle = mRemoteNG.Freeterm.Terminal.OwnTerminalSupport.Obstacle(connectionInfo);
+                        if (obstacle == mRemoteNG.Freeterm.Terminal.OwnTerminalObstacle.None)
+                            return new mRemoteNG.UI.Freeterm.Terminal.ProtocolFreetermSsh();
+                        mRemoteNG.App.Runtime.MessageCollector?.AddMessage(mRemoteNG.Messages.MessageClass.InformationMsg,
+                            $"Freeterm terminal: {connectionInfo.Name} opens in PuTTY ({obstacle}).", true);
+                    }
+
                     return new ProtocolSSH2();
                 case ProtocolType.Telnet:
                     return new ProtocolTelnet();

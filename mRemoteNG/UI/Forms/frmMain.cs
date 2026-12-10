@@ -450,6 +450,29 @@ namespace mRemoteNG.UI.Forms
         private void ConnectionsServiceOnConnectionsLoaded(object? sender, ConnectionsLoadedEventArgs connectionsLoadedEventArgs)
         {
             UpdateWindowTitle();
+            AdoptOwnTerminal(connectionsLoadedEventArgs);
+        }
+
+        // The own terminal became the usual one for SSH: the sessions saved before that move to it, once.
+        private static void AdoptOwnTerminal(ConnectionsLoadedEventArgs loaded)
+        {
+            try
+            {
+                mRemoteNG.Freeterm.FreetermSettings settings = mRemoteNG.Freeterm.FreetermSettings.Current;
+                if (settings.OwnTerminalAdopted || loaded.NewSourceIsDatabase || loaded.NewConnectionTreeModel == null) return;
+                // An empty tree is a first start or a file that could not be read; wait for real sessions.
+                var sessions = loaded.NewConnectionTreeModel.GetRecursiveChildList();
+                if (sessions.Count == 0) return;
+                int changed = mRemoteNG.Freeterm.Terminal.OwnTerminalSupport.Adopt(sessions);
+                settings.OwnTerminalAdopted = true;
+                settings.Save();
+                Runtime.MessageCollector.AddMessage(MessageClass.InformationMsg, $"Freeterm terminal: {changed} SSH session(s) moved to the own terminal.", true);
+                if (changed > 0) Runtime.ConnectionsService.SaveConnectionsAsync();
+            }
+            catch (Exception ex)
+            {
+                Runtime.MessageCollector.AddExceptionStackTrace("Freeterm terminal: moving the SSH sessions to the own terminal failed.", ex);
+            }
         }
 
         private void ConnectionsServiceOnConnectionsSaved(object sender, ConnectionsSavedEventArgs connectionsSavedEventArgs)

@@ -205,6 +205,9 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
         if (-not (Set-EditValue $dialog 'Remote host' $env:FREETERM_SFTP_HOST)) { $failures++ }
         if (-not (Set-EditValue $dialog 'Username' $env:FREETERM_SFTP_USER)) { $failures++ }
         if (-not (Set-EditValue $dialog 'Private key' $env:FREETERM_SFTP_KEY)) { $failures++ }
+        # New sessions use Freeterm's own terminal; this one is for the PuTTY tests, so it is unticked.
+        if (-not (Click-Element $dialog 'Terminal')) { $failures++ }
+        if (-not (Click-Element $dialog "Use Freeterm's own terminal (zoom and colours)")) { $failures++ }
         Save-Screen '08-e2e-dialog-filled'
         if (-not (Click-Element $dialog 'OK')) { $failures++ }
         Start-Sleep -Seconds 2
@@ -354,6 +357,8 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
                 if (-not (Set-EditValue $dialog 'Remote host' $env:FREETERM_SFTP_HOST)) { $failures++ }
                 if (-not (Set-EditValue $dialog 'Username' $env:FREETERM_PW_USER)) { $failures++ }
                 if (-not (Set-EditValue $dialog 'Password' $env:FREETERM_PW_PASS)) { $failures++ }
+                if (-not (Click-Element $dialog 'Terminal')) { $failures++ }
+                if (-not (Click-Element $dialog "Use Freeterm's own terminal (zoom and colours)")) { $failures++ }
                 if (-not (Click-Element $dialog 'OK')) { $failures++ }
                 Start-Sleep -Seconds 1
                 Save-Screen '30-password-policy-ask'
@@ -385,8 +390,8 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
             if (-not (Set-EditValue $dialog 'Remote host' $env:FREETERM_SFTP_HOST)) { $failures++ }
             if (-not (Set-EditValue $dialog 'Username' $env:FREETERM_SFTP_USER)) { $failures++ }
             if (-not (Set-EditValue $dialog 'Private key' $env:FREETERM_SFTP_KEY)) { $failures++ }
+            # Nothing to tick: a new SSH session uses the own terminal.
             if (-not (Click-Element $dialog 'Terminal')) { $failures++ }
-            if (-not (Click-Element $dialog "Use Freeterm's own terminal (new, being tested)")) { $failures++ }
             Save-Screen '35-own-terminal-option'
             if (-not (Click-Element $dialog 'Bookmark')) { $failures++ }
             if (-not (Set-EditValue $dialog 'Session name' 'own-terminal')) { $failures++ }
@@ -491,6 +496,71 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
                 try { $passwords.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close() } catch { Log "closing passwords failed: $_" }
             }
         } else { $failures++ }
+
+        # A dropped connection. Every SSH connection of the test server is cut; the own terminal
+        # (the tab in front) must say so and connect again with R, and close its tab with Enter.
+        # The PuTTY tab that comes to the front then must show its strip and reconnect with R too.
+        function Drop-SshConnections {
+            $all = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -in 'sshd.exe', 'sshd-session.exe', 'sshd-auth.exe' })
+            $ids = $all.ProcessId
+            $sessions = @($all | Where-Object { $_.Name -ne 'sshd.exe' -or $ids -contains $_.ParentProcessId })
+            foreach ($session in $sessions) { Stop-Process -Id $session.ProcessId -Force -ErrorAction SilentlyContinue }
+            Log "dropped $($sessions.Count) SSH connection process(es)"
+            Start-Sleep -Seconds 6
+            # Each PuTTY that lost its connection says so in a box of its own.
+            foreach ($i in 1..6) {
+                $box = [FtNative]::FindWindow([NullString]::Value, 'PuTTY Fatal Error')
+                if ($box -eq [IntPtr]::Zero) { break }
+                [FtNative]::SetForegroundWindow($box) | Out-Null
+                Start-Sleep -Milliseconds 500
+                [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+                Start-Sleep -Seconds 1
+                Log 'dismissed a PuTTY error box'
+            }
+            Start-Sleep -Seconds 2
+        }
+        function Click-Terminal {
+            [FtNative]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+            $main = $root.Current.BoundingRectangle
+            [FtNative]::SetCursorPos([int]($main.X + $main.Width * 0.65), [int]($main.Y + $main.Height * 0.55)) | Out-Null
+            Start-Sleep -Milliseconds 400
+            [FtNative]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+            [FtNative]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 800
+        }
+        $process.Refresh()
+        $reconnectProof = Join-Path $env:USERPROFILE 'ft-reconnect.txt'
+        Remove-Item $reconnectProof -ErrorAction SilentlyContinue
+        Drop-SshConnections
+        Save-Screen '50-own-terminal-stopped'
+        Click-Terminal
+        [System.Windows.Forms.SendKeys]::SendWait('r')
+        Start-Sleep -Seconds 10
+        Save-Screen '51-own-terminal-reconnected'
+        [System.Windows.Forms.SendKeys]::SendWait('echo reconnect-ok>ft-reconnect.txt{ENTER}')
+        Start-Sleep -Seconds 3
+        if ((Test-Path $reconnectProof) -and ((Get-Content $reconnectProof -Raw) -match 'reconnect-ok')) { Log 'own terminal: R reconnected the dropped session' }
+        else { Log 'own terminal: R did NOT reconnect the dropped session'; $failures++ }
+
+        Drop-SshConnections
+        Click-Terminal
+        [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+        Start-Sleep -Seconds 3
+        Save-Screen '52-own-terminal-closed-putty-stopped'
+        $stoppedText = 'Session stopped. Press R to reconnect or Enter to close the tab.'
+        if (Click-Visible $stoppedText) {
+            [System.Windows.Forms.SendKeys]::SendWait('r')
+            Start-Sleep -Seconds 15
+            $alertHandle = [FtNative]::FindWindow([NullString]::Value, 'PuTTY Security Alert')
+            if ($alertHandle -ne [IntPtr]::Zero) { [FtNative]::SetForegroundWindow($alertHandle) | Out-Null; Start-Sleep -Milliseconds 500; [System.Windows.Forms.SendKeys]::SendWait('%a'); Start-Sleep -Seconds 5 }
+            Save-Screen '53-putty-reconnected'
+            $still = $false
+            $condition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $stoppedText)
+            foreach ($element in $desktop.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)) {
+                if (-not $element.Current.BoundingRectangle.IsEmpty -and -not $element.Current.IsOffscreen) { $still = $true }
+            }
+            if ($still) { Log 'PuTTY: the stopped strip is STILL there after R'; $failures++ } else { Log 'PuTTY: R reconnected the stopped session' }
+        } else { Log 'PuTTY: the stopped strip did NOT appear'; $failures++ }
     }
 } else { Log 'no test SSH server: end-to-end connection test skipped' }
 

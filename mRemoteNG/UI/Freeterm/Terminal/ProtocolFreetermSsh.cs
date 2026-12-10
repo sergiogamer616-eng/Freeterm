@@ -22,6 +22,9 @@ namespace mRemoteNG.UI.Freeterm.Terminal
         private TerminalControl _terminal;
         private SshTerminalConnection _connection;
         private volatile bool _closing;
+        // The connection dropped or never opened: the tab stays and waits for R (connect again) or Enter (close).
+        private bool _stopped;
+        private bool _announced;
 
         public override bool Initialize()
         {
@@ -41,7 +44,7 @@ namespace mRemoteNG.UI.Freeterm.Terminal
 
             _terminal.HighlightOutput = mRemoteNG.Freeterm.FreetermSettings.Current.HighlightOutput;
             mRemoteNG.Freeterm.FreetermSettings.Saved += OnSettingsSaved;
-            _terminal.Input += text => _connection?.Send(text);
+            _terminal.Input += OnInput;
             _terminal.GridResized += (columns, rows) => _connection?.Resize(columns, rows);
             Control = _terminal;
             return base.Initialize();
@@ -51,6 +54,39 @@ namespace mRemoteNG.UI.Freeterm.Terminal
         {
             _ = ConnectAsync(InterfaceControl.Info);
             return true;
+        }
+
+        private void OnInput(string text)
+        {
+            if (!_stopped)
+            {
+                _connection?.Send(text);
+                return;
+            }
+
+            switch (StoppedSessionKeys.Decide(text))
+            {
+                case StoppedSessionAction.Reconnect:
+                    _stopped = false;
+                    SshTerminalConnection old = _connection;
+                    _connection = null;
+                    try { old?.Dispose(); }
+                    catch (Exception ex) { Runtime.MessageCollector.AddExceptionStackTrace("Freeterm terminal: closing the old connection failed.", ex); }
+                    _terminal.WriteLocal("\n");
+                    _ = ConnectAsync(InterfaceControl.Info);
+                    break;
+                case StoppedSessionAction.Close:
+                    Close();
+                    break;
+            }
+        }
+
+        // Shows why the session is not running and how to start it again.
+        private void Stop(string message)
+        {
+            if (_closing || _terminal == null || _terminal.IsDisposed) return;
+            _stopped = true;
+            _terminal.WriteLocal("\r\n\u001b[0;91m" + message + "\u001b[0m\n\u001b[0;93m" + FreetermStrings.TerminalStopped + "\u001b[0m\n");
         }
 
         private async Task ConnectAsync(ConnectionInfo info)
@@ -88,7 +124,7 @@ namespace mRemoteNG.UI.Freeterm.Terminal
                 KnownHostsStore knownHosts = new(Path.Combine(SettingsFileInfo.SettingsPath ?? Path.GetTempPath(), "sftp_known_hosts.txt"));
                 SshTerminalConnection connection = new();
                 connection.DataReceived += (data, count) => _terminal.Feed(data, count);
-                connection.Closed += OnConnectionClosed;
+                connection.Closed += reason => OnConnectionClosed(connection, reason);
                 int columns = _terminal.Columns, rows = _terminal.Rows;
                 try
                 {
@@ -108,7 +144,14 @@ namespace mRemoteNG.UI.Freeterm.Terminal
 
                 _connection = connection;
                 connection.Resize(_terminal.Columns, _terminal.Rows);
-                base.Connect();
+                // The tab is announced as connected once; connecting again in it changes nothing outside.
+                if (!_announced)
+                {
+                    _announced = true;
+                    base.Connect();
+                }
+
+                if (!connection.IsOpen) Stop(string.Format(FreetermStrings.TerminalLost, string.Empty).TrimEnd(' ', ':'));
             }
             catch (Exception ex)
             {
@@ -118,24 +161,21 @@ namespace mRemoteNG.UI.Freeterm.Terminal
             }
         }
 
-        private void Fail(string message)
-        {
-            if (_closing || _terminal == null || _terminal.IsDisposed) return;
-            _terminal.WriteLocal("\u001b[0;91m" + string.Format(FreetermStrings.TerminalFailed, message) + "\u001b[0m\n");
-        }
+        private void Fail(string message) => Stop(string.Format(FreetermStrings.TerminalFailed, message));
 
         // A shell that ends normally closes its tab, as the PuTTY sessions do; a dropped connection
-        // stays on screen with the reason.
-        private void OnConnectionClosed(string reason)
+        // stays on screen with the reason, and R connects again.
+        private void OnConnectionClosed(SshTerminalConnection connection, string reason)
         {
             if (_closing || _terminal == null || _terminal.IsDisposed || !_terminal.IsHandleCreated) return;
             try
             {
                 _terminal.BeginInvoke(new Action(() =>
                 {
-                    if (_closing) return;
+                    // A connection already replaced by a newer one has nothing more to say.
+                    if (_closing || _stopped || !ReferenceEquals(_connection, connection)) return;
                     if (string.IsNullOrEmpty(reason)) Close();
-                    else _terminal.WriteLocal("\r\n\u001b[0;91m" + string.Format(FreetermStrings.TerminalLost, reason) + "\u001b[0m\n");
+                    else Stop(string.Format(FreetermStrings.TerminalLost, reason));
                 }));
             }
             catch (InvalidOperationException)

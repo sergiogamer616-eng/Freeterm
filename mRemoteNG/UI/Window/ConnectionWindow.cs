@@ -913,11 +913,13 @@ namespace mRemoteNG.UI.Window
             }
         }
 
-        private void Reconnect()
+        private void Reconnect() => Reconnect(GetInterfaceControl());
+
+        /// <summary>Closes the tab of this connection and opens the connection again in the same place.</summary>
+        public void Reconnect(InterfaceControl interfaceControl)
         {
             try
             {
-                InterfaceControl interfaceControl = GetInterfaceControl();
                 if (interfaceControl == null)
                 {
                     Runtime.MessageCollector.AddMessage(MessageClass.WarningMsg, "Reconnect (UI.Window.ConnectionWindow) failed. Could not find InterfaceControl.");

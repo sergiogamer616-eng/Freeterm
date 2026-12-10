@@ -25,6 +25,12 @@ namespace mRemoteNG.Freeterm
         /// <summary>Whether Freeterm's own terminal colours words of the output (error, warning, OK, addresses…).</summary>
         public bool HighlightOutput { get; set; } = true;
 
+        /// <summary>
+        /// Set once the SSH sessions that existed when the own terminal became the usual one were
+        /// moved to it; after that each session keeps the terminal chosen in its dialog.
+        /// </summary>
+        public bool OwnTerminalAdopted { get; set; }
+
         public bool StartXServerAtStartup { get; set; }
 
         /// <summary>Seconds between the packets that keep an idle SSH connection open; 0 sends none.</summary>
