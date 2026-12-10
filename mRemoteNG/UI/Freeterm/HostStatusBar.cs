@@ -106,6 +106,9 @@ namespace mRemoteNG.UI.Freeterm
             // Nothing is asked from here: sessions that need a typed password or a gateway simply have no bar.
             if (!endpoint.HasCredentials || endpoint.JumpHost.Length > 0) return;
 
+            // A control that has never been shown has no window yet, and results can only be posted to a window.
+            if (!IsHandleCreated) _ = Handle;
+
             int generation = _generation;
             _cancel = new CancellationTokenSource();
             CancellationToken cancel = _cancel.Token;
@@ -136,7 +139,13 @@ namespace mRemoteNG.UI.Freeterm
                     HostSample sample = HostSample.Parse(command.Execute());
                     double seconds = clock.Elapsed.TotalSeconds;
                     clock.Restart();
-                    if (cancel.IsCancellationRequested || !sample.HasData) return; // not a Linux server: no bar
+                    if (cancel.IsCancellationRequested) return;
+                    if (!sample.HasData)
+                    {
+                        // Not a Linux server: no bar. Noted once, so a missing bar can be explained from the log.
+                        Runtime.MessageCollector.AddMessage(mRemoteNG.Messages.MessageClass.InformationMsg, $"Status bar: {endpoint.Host} gave no /proc figures, so no bar is shown.", true);
+                        return;
+                    }
                     HostStatus status = HostStatus.Between(previous, sample, seconds);
                     bool first = previous == null;
                     previous = sample;
