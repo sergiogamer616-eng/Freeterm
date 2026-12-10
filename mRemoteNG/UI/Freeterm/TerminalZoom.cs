@@ -25,7 +25,7 @@ namespace mRemoteNG.UI.Freeterm
     {
         public const int MinSize = 6, MaxSize = 48;
         private const string ScratchSession = "Freeterm-zoom";
-        private const int WH_MOUSE_LL = 14, WM_MOUSEWHEEL = 0x020A, VK_CONTROL = 0x11, GA_ROOT = 2;
+        private const int WH_MOUSE_LL = 14, WM_MOUSEWHEEL = 0x020A, VK_CONTROL = 0x11, GA_ROOT = 2, GA_ROOTOWNER = 3;
         private const uint WM_SYSCOMMAND = 0x0112, IDM_RECONF = 0x50;
 
         private delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
@@ -45,6 +45,7 @@ namespace mRemoteNG.UI.Freeterm
         [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
         [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Point point);
         [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr window, int flags);
+        [DllImport("user32.dll")] private static extern bool IsChild(IntPtr parent, IntPtr window);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassNameW(IntPtr window, StringBuilder name, int max);
         [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
         [DllImport("user32.dll")] private static extern bool PostMessageW(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
@@ -108,7 +109,10 @@ namespace mRemoteNG.UI.Freeterm
 
         private bool IsOurTerminal(IntPtr window)
         {
-            if (window == IntPtr.Zero || !_owner.IsHandleCreated || GetAncestor(window, GA_ROOT) != _owner.Handle) return false;
+            if (window == IntPtr.Zero || !_owner.IsHandleCreated) return false;
+            // An embedded terminal keeps some of a top-level window's traits, so ask in every way Windows offers.
+            IntPtr owner = _owner.Handle;
+            if (GetAncestor(window, GA_ROOT) != owner && GetAncestor(window, GA_ROOTOWNER) != owner && !IsChild(owner, window)) return false;
             StringBuilder name = new(32);
             GetClassNameW(window, name, name.Capacity);
             return name.ToString().Equals("PuTTY", StringComparison.OrdinalIgnoreCase);
@@ -153,6 +157,7 @@ namespace mRemoteNG.UI.Freeterm
                 if (!_sizes.TryGetValue(terminal, out int current))
                     current = store.Exists(source) ? store.Load(source).FontSize : new PuttyTerminalSettings().FontSize;
                 int wanted = NextSize(current, steps);
+                Note($"terminal {terminal}, session \"{source}\", size {current} -> {wanted}");
                 if (wanted == current) return;
 
                 if (store.Exists(source)) store.Copy(source, ScratchSession);
@@ -164,7 +169,7 @@ namespace mRemoteNG.UI.Freeterm
                 Task.Run(() =>
                 {
                     bool done = false;
-                    try { done = LoadIntoTerminal(terminal, ScratchSession); }
+                    try { done = LoadIntoTerminal(terminal, ScratchSession); Note(done ? "applied" : "not applied"); }
                     catch (Exception ex) { Runtime.MessageCollector.AddExceptionStackTrace("Terminal zoom: PuTTY did not take the new font size.", ex); }
                     try
                     {
@@ -201,7 +206,7 @@ namespace mRemoteNG.UI.Freeterm
                 dialog = AutomationElement.RootElement.FindFirst(TreeScope.Children, dialogCondition);
             }
 
-            if (dialog == null) return false;
+            if (dialog == null) { Note("PuTTY's settings dialog did not appear"); return false; }
             // Out of sight while it is driven; it closes itself when the settings are applied.
             IntPtr dialogWindow = new(dialog.Current.NativeWindowHandle);
             SetWindowPos(dialogWindow, IntPtr.Zero, -32000, -32000, 0, 0, 0x0001 | 0x0004 | 0x0010);
@@ -214,6 +219,14 @@ namespace mRemoteNG.UI.Freeterm
                 {
                     ((SelectionItemPattern)select).Select();
                     if (Press(dialog, "Load") && Press(dialog, "Apply")) applied = true;
+                    else Note("the Load or Apply button was not found");
+                }
+                else
+                {
+                    System.Collections.Generic.List<string> names = new();
+                    foreach (AutomationElement element in dialog.FindAll(TreeScope.Descendants, Condition.TrueCondition))
+                        if (names.Count < 60) names.Add(element.Current.ControlType.ProgrammaticName.Replace("ControlType.", string.Empty) + ":" + element.Current.Name);
+                    Note("the saved session was not in the dialog; it holds: " + string.Join(" | ", names));
                 }
             }
             finally
@@ -223,6 +236,10 @@ namespace mRemoteNG.UI.Freeterm
 
             return applied;
         }
+
+        // Kept in the log: when zoom does nothing on someone's PC, this says which step gave up.
+        private static void Note(string text) =>
+            Runtime.MessageCollector.AddMessage(mRemoteNG.Messages.MessageClass.InformationMsg, "Terminal zoom: " + text, true);
 
         private static bool Press(AutomationElement dialog, string buttonName)
         {
