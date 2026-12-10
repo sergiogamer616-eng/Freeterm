@@ -708,6 +708,14 @@
     <Delete Files="@(PublishedSatelliteResourceAssemblies)" />
     <RemoveDir Directories="@(PublishedSatelliteCultureDirectories)" />
   </Target>
+  <!-- Freeterm: the program people start is Freeterm.exe. Only the launcher is renamed; the
+       assembly stays mRemoteNG.dll, so language files, plug-ins and saved settings are untouched. -->
+  <Target Name="RenamePublishedLauncherToFreeterm" AfterTargets="Publish" Condition="Exists('$(PublishDir)mRemoteNG.exe')">
+    <Copy SourceFiles="$(PublishDir)mRemoteNG.exe" DestinationFiles="$(PublishDir)Freeterm.exe" />
+    <Delete Files="$(PublishDir)mRemoteNG.exe" />
+    <Copy SourceFiles="$(PublishDir)mRemoteNG.VisualElementsManifest.xml" DestinationFiles="$(PublishDir)Freeterm.VisualElementsManifest.xml" Condition="Exists('$(PublishDir)mRemoteNG.VisualElementsManifest.xml')" />
+    <Delete Files="$(PublishDir)mRemoteNG.VisualElementsManifest.xml" />
+  </Target>
   <Target Name="PublishAfterBuild" AfterTargets="Build" Condition="'$(Configuration)' == 'Release Self-Contained'">
     <Message Text="Publishing self-contained application for $(Platform)..." Importance="high" />
     <MSBuild Projects="$(MSBuildProjectFile)" Targets="Publish" Properties="Configuration=$(Configuration);Platform=$(Platform);NoBuild=true;NoRestore=true" />

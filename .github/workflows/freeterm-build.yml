@@ -116,6 +116,8 @@ jobs:
           foreach ($leftover in 'confCons.xml', 'pnlLayout.xml', 'Freeterm.log') {
             if ($names -contains $leftover) { throw "the package would contain $leftover" }
           }
+          if ($names -notcontains 'Freeterm.exe') { throw 'the package has no Freeterm.exe' }
+          if ($names -contains 'mRemoteNG.exe') { throw 'the package still contains mRemoteNG.exe' }
 
       # A throwaway SSH server on the runner, so the file panel's SFTP code is tested for real.
       # If it cannot be started the integration tests skip themselves.

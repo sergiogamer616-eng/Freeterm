@@ -82,7 +82,7 @@ function Click-Element($root, [string]$name, [switch]$HoverOnly) {
 try { Set-DisplayResolution -Width 1600 -Height 900 -Force | Out-Null; Log 'resolution set to 1600x900' }
 catch { Log "could not change resolution: $_" }
 
-$exe = Join-Path $AppDir 'mRemoteNG.exe'
+$exe = Join-Path $AppDir 'Freeterm.exe'
 if (-not (Test-Path $exe)) { Log "executable not found at $exe"; exit 1 }
 
 Log "starting $exe"
