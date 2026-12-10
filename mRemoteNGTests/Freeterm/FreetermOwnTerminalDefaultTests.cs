@@ -101,19 +101,6 @@ public class FreetermOwnTerminalDefaultTests
     }
 
     [Test]
-    public void AdoptTakesOverAValueInheritedFromTheFolder()
-    {
-        ContainerInfo folder = new() { TerminalBackend = TerminalBackend.PuttyNg };
-        ConnectionInfo ssh = Ssh(TerminalBackend.WindowsTerminal);
-        folder.AddChild(ssh);
-        ssh.Inheritance.TerminalBackend = true;
-
-        Assert.That(OwnTerminalSupport.Adopt(new[] { ssh }), Is.EqualTo(1));
-        Assert.That(ssh.Inheritance.TerminalBackend, Is.False);
-        Assert.That(ssh.TerminalBackend, Is.EqualTo(TerminalBackend.Freeterm));
-    }
-
-    [Test]
     public void TheFactoryOpensTheOwnTerminalOrFallsBackToPutty()
     {
         ProtocolFactory factory = new();

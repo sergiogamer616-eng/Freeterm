@@ -546,6 +546,14 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
         Click-Terminal
         [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
         Start-Sleep -Seconds 3
+        # Closing the tab leaves the home tab in front; the first PuTTY session is the tab next to it,
+        # clicked by position because the tab strip has no names for automation.
+        $main = $root.Current.BoundingRectangle
+        [FtNative]::SetCursorPos([int]($main.X + 615), [int]($main.Y + 153)) | Out-Null
+        Start-Sleep -Milliseconds 400
+        [FtNative]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+        [FtNative]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+        Start-Sleep -Seconds 2
         Save-Screen '52-own-terminal-closed-putty-stopped'
         $stoppedText = 'Session stopped. Press R to reconnect or Enter to close the tab.'
         if (Click-Visible $stoppedText) {
