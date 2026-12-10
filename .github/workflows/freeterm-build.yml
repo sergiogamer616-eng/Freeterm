@@ -148,6 +148,32 @@ jobs:
           }
 
 
+      # A throwaway SSH server on the runner, so the file panel's SFTP code is tested for real.
+      # If it cannot be started the integration tests skip themselves.
+      - name: Generate a test SSH key
+        continue-on-error: true
+        shell: cmd
+        run: ssh-keygen -q -t ed25519 -N "" -f "%RUNNER_TEMP%\freeterm_test_key"
+
+      - name: Start a test SSH server
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $key = Join-Path $env:RUNNER_TEMP 'freeterm_test_key'
+          if (-not (Test-Path "$key.pub")) { throw "no test key" }
+          if (-not (Get-Service sshd -ErrorAction SilentlyContinue)) {
+            Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0 | Out-Null
+          }
+          Start-Service sshd
+          # The runner's user is an administrator, and sshd reads administrators' keys from this file.
+          $auth = Join-Path $env:ProgramData 'ssh\administrators_authorized_keys'
+          Copy-Item "$key.pub" $auth -Force
+          icacls $auth /inheritance:r /grant "Administrators:F" /grant "SYSTEM:F" | Out-Null
+          "FREETERM_SFTP_HOST=127.0.0.1" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "FREETERM_SFTP_USER=$env:USERNAME" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "FREETERM_SFTP_KEY=$key" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Host "sshd running, user $env:USERNAME"
+
       # Unit tests for Freeterm's own code. Kept last and non-blocking: the upstream test
       # project is large and its build must not hold back a download.
       - name: Freeterm unit tests
