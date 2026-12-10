@@ -15,6 +15,7 @@ using mRemoteNG.Freeterm.Sftp;
 using mRemoteNG.Themes;
 using mRemoteNG.UI.Controls;
 using Renci.SshNet;
+using ConnectionInfo = mRemoteNG.Connection.ConnectionInfo;
 
 namespace mRemoteNG.UI.Freeterm
 {

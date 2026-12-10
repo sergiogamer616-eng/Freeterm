@@ -50,7 +50,7 @@ namespace mRemoteNG.UI.Freeterm
         [DllImport("user32.dll")] private static extern bool PostMessageW(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
         [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int cx, int cy, uint flags);
 
-        private readonly Form _owner;
+        private readonly System.Windows.Forms.Form _owner;
         private readonly HookProc _callback;
         private readonly System.Windows.Forms.Timer _settle = new() { Interval = 220 };
         private readonly Dictionary<IntPtr, int> _sizes = new();
@@ -59,7 +59,7 @@ namespace mRemoteNG.UI.Freeterm
         private int _pendingSteps;
         private bool _applying;
 
-        public TerminalZoom(Form owner)
+        public TerminalZoom(System.Windows.Forms.Form owner)
         {
             _owner = owner;
             _callback = OnMouse;
