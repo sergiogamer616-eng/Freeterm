@@ -11,6 +11,7 @@ using mRemoteNG.Resources.Language;
 using mRemoteNG.Themes;
 using mRemoteNG.UI.Forms;
 using mRemoteNG.UI.Freeterm;
+using mRemoteNG.UI.Freeterm.Toolbox;
 
 namespace mRemoteNG.UI.Controls
 {
@@ -26,6 +27,7 @@ namespace mRemoteNG.UI.Controls
         private const string GlyphSession = "";
         private const string GlyphSessions = "";
         private const string GlyphFiles = "\uE8B7";
+        private const string GlyphMacros = "\uE945";
         private const string GlyphTools = "";
         private const string GlyphMultiExec = "";
         private const string GlyphSettings = "";
@@ -45,11 +47,14 @@ namespace mRemoteNG.UI.Controls
         private readonly Dictionary<ToolStripItem, HoverState> _hover = new();
         private readonly List<(ToolStripItem Item, string Glyph)> _glyphs = [];
         private readonly List<Image> _ownedImages = [];
+        private readonly List<Image> _menuImages = [];
+        private Font _sectionFont;
 
         private readonly ToolStripButton _btnSession;
         private readonly ToolStripButton _btnSessions;
         private readonly ToolStripButton _btnFiles;
         private readonly ToolStripDropDownButton _btnTools;
+        private readonly ToolStripButton _btnMacros;
         private readonly ToolStripButton _btnMultiExec;
         private readonly ToolStripButton _btnSettings;
         private readonly ToolStripButton _btnHelp;
@@ -87,6 +92,7 @@ namespace mRemoteNG.UI.Controls
             // A placeholder so the drop-down opens the first time; replaced when it opens.
             _btnTools.DropDownItems.Add(new ToolStripMenuItem());
             Register(_btnTools, GlyphTools);
+            _btnMacros = AddButton(GlyphMacros, (_, _) => _mainForm.ShowSidePanel(AppWindows.MacrosForm));
 
             _btnMultiExec = AddButton(GlyphMultiExec, (_, _) => _mainForm.ToggleMultiSshToolbar());
             Items.Add(new ToolStripSeparator());
@@ -110,6 +116,7 @@ namespace mRemoteNG.UI.Controls
             SetText(_btnSessions, FreetermStrings.Sessions, FreetermStrings.SessionsTip);
             SetText(_btnFiles, FreetermStrings.Files, FreetermStrings.FilesTip);
             SetText(_btnTools, FreetermStrings.Tools, FreetermStrings.ToolsTip);
+            SetText(_btnMacros, FreetermStrings.Macros, FreetermStrings.MacrosTip);
             SetText(_btnMultiExec, FreetermStrings.MultiExec, FreetermStrings.MultiExecTip);
             SetText(_btnSettings, FreetermStrings.Settings, FreetermStrings.SettingsTip);
             SetText(_btnHelp, FreetermStrings.Help, FreetermStrings.HelpTip);
@@ -378,6 +385,36 @@ namespace mRemoteNG.UI.Controls
             _btnTools.DropDown.ForeColor = ForeColor;
             foreach (ToolStripItem old in items.Cast<ToolStripItem>().ToList()) old.Dispose();
             items.Clear();
+            foreach (Image image in _menuImages) image.Dispose();
+            _menuImages.Clear();
+
+            // Freeterm's own tools first, under the same sections as the tools panel.
+            string section = null;
+            Font sectionFont = new(_btnTools.DropDown.Font, FontStyle.Bold);
+            _btnTools.DropDown.Closed -= DisposeSectionFont;
+            _btnTools.DropDown.Closed += DisposeSectionFont;
+            _sectionFont = sectionFont;
+            foreach (ToolEntry tool in ToolCatalog.All())
+            {
+                if (tool.Section != section)
+                {
+                    section = tool.Section;
+                    if (items.Count > 0) items.Add(new ToolStripSeparator());
+                    items.Add(new ToolStripLabel(section) { Font = sectionFont, ForeColor = Accent });
+                }
+
+                ToolEntry entry = tool;
+                Image icon = DrawGlyph(tool.Glyph, 16, ForeColor);
+                _menuImages.Add(icon);
+                ToolStripMenuItem toolItem = new(tool.Name) { Image = icon, ForeColor = ForeColor };
+                toolItem.Click += (_, _) => ToolCatalog.Launch(entry);
+                items.Add(toolItem);
+            }
+
+            items.Add(new ToolStripSeparator());
+            ToolStripMenuItem toolsPanel = new(FreetermStrings.ToolsPanel) { ForeColor = ForeColor };
+            toolsPanel.Click += (_, _) => _mainForm.ShowSidePanel(AppWindows.ToolsForm);
+            items.Add(toolsPanel);
 
             ToolStripMenuItem externalTools = new(Language.ExternalTool) { ForeColor = ForeColor };
             externalTools.Click += (_, _) => AppWindows.Show(WindowType.ExternalApps);
@@ -387,6 +424,8 @@ namespace mRemoteNG.UI.Controls
             {
                 foreach (var plugin in Runtime.PluginService.GetToolsMenuPlugins().OrderBy(plugin => plugin.ToolWindow.SortOrder))
                 {
+                    // The port scanner already has its place in the Network section above.
+                    if (plugin.Id == "mRp.PortScan") continue;
                     string pluginId = plugin.Id;
                     ToolStripMenuItem item = new(plugin.ToolWindow.MenuText) { Image = plugin.ToolWindow.Icon, ForeColor = ForeColor };
                     item.Click += (_, _) => Runtime.PluginService.ShowToolWindow(pluginId);
@@ -399,12 +438,26 @@ namespace mRemoteNG.UI.Controls
             }
         }
 
+        private void DisposeSectionFont(object sender, ToolStripDropDownClosedEventArgs e)
+        {
+            // The labels are rebuilt, with a new font, every time the menu opens.
+            Font font = _sectionFont;
+            _sectionFont = null;
+            if (font == null) return;
+            foreach (ToolStripItem item in _btnTools.DropDownItems)
+                if (ReferenceEquals(item.Font, font)) item.Font = _btnTools.DropDown.Font;
+            font.Dispose();
+        }
+
         #endregion
 
         protected override void Dispose(bool disposing)
         {
             if (disposing)
             {
+                foreach (Image image in _menuImages) image.Dispose();
+                _menuImages.Clear();
+                _sectionFont?.Dispose();
                 _hoverTimer.Stop();
                 _hoverTimer.Dispose();
                 foreach (Image image in _ownedImages) image.Dispose();

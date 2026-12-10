@@ -289,6 +289,7 @@ namespace mRemoteNG.UI.Forms
             ShowHidePanelTabs();
             ShowHome();
             EnsureFilePanel();
+            EnsureSidePanels();
 
             Runtime.ConnectionsService.ConnectionsLoaded += ConnectionsServiceOnConnectionsLoaded;
             Runtime.ConnectionsService.ConnectionsSaved += ConnectionsServiceOnConnectionsSaved;
@@ -635,6 +636,8 @@ namespace mRemoteNG.UI.Forms
 
             NativeMethods.ChangeClipboardChain(Handle, _fpChainedWindowHandle);
             SystemEvents.DisplaySettingsChanged -= _advancedWindowMenu.OnDisplayChanged;
+            try { mRemoteNG.UI.Freeterm.Toolbox.TunnelsForm.StopAll(); }
+            catch (Exception ex) { Runtime.MessageCollector.AddExceptionStackTrace("Stopping the SSH tunnels failed.", ex); }
             Shutdown.Cleanup(_quickConnectToolStrip, _externalToolsToolStrip, _multiSshToolStrip, this);
 
             Shutdown.StartUpdate();
@@ -1087,6 +1090,45 @@ namespace mRemoteNG.UI.Forms
             catch (Exception ex)
             {
                 Runtime.MessageCollector.AddExceptionStackTrace("Showing the file panel failed.", ex);
+            }
+        }
+
+        /// <summary>
+        /// Puts the tools and macros panels behind the sessions tree the first time, like the file panel.
+        /// Afterwards their place and visibility come from the saved layout.
+        /// </summary>
+        internal void EnsureSidePanels()
+        {
+            foreach (DockContent panel in new DockContent[] { AppWindows.ToolsForm, AppWindows.MacrosForm })
+            {
+                try
+                {
+                    if (panel.DockPanel != null) continue;
+                    if (AppWindows.TreeForm.Pane != null) panel.Show(AppWindows.TreeForm.Pane, null);
+                    else panel.Show(pnlDock, DockState.DockLeft);
+                }
+                catch (Exception ex)
+                {
+                    Runtime.MessageCollector.AddExceptionStackTrace("Showing a side panel failed.", ex);
+                }
+            }
+
+            try { AppWindows.TreeForm.Activate(); }
+            catch (Exception ex) { Runtime.MessageCollector.AddExceptionStackTrace("Activating the sessions panel failed.", ex); }
+        }
+
+        /// <summary>Brings the tools or the macros panel to the front, wherever the user docked it.</summary>
+        internal void ShowSidePanel(DockContent panel)
+        {
+            try
+            {
+                if (panel.DockPanel == null) EnsureSidePanels();
+                panel.Show(pnlDock);
+                panel.Activate();
+            }
+            catch (Exception ex)
+            {
+                Runtime.MessageCollector.AddExceptionStackTrace("Showing a side panel failed.", ex);
             }
         }
 

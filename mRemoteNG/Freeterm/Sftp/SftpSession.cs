@@ -35,7 +35,6 @@ namespace mRemoteNG.Freeterm.Sftp
         private readonly SftpEndpoint _endpoint;
         private readonly KnownHostsStore _knownHosts;
         private SftpClient _client;
-        private bool _hostKeyChanged;
 
         public SftpSession(SftpEndpoint endpoint, KnownHostsStore knownHosts)
         {
@@ -49,75 +48,69 @@ namespace mRemoteNG.Freeterm.Sftp
 
         public void Connect()
         {
-            List<AuthenticationMethod> methods = new();
-            List<IDisposable> keys = new();
-
-            if (_endpoint.PrivateKeyPath.Length > 0 && File.Exists(_endpoint.PrivateKeyPath))
-            {
-                PrivateKeyFile key = new(_endpoint.PrivateKeyPath);
-                keys.Add(key);
-                methods.Add(new PrivateKeyAuthenticationMethod(_endpoint.Username, key));
-            }
-
-            if (_endpoint.Password.Length > 0)
-            {
-                methods.Add(new PasswordAuthenticationMethod(_endpoint.Username, _endpoint.Password));
-                // Many servers ask for the password through "keyboard-interactive" instead.
-                KeyboardInteractiveAuthenticationMethod interactive = new(_endpoint.Username);
-                interactive.AuthenticationPrompt += (_, e) =>
-                {
-                    foreach (AuthenticationPrompt prompt in e.Prompts)
-                        if (prompt.Request.Contains("assword", StringComparison.OrdinalIgnoreCase)) prompt.Response = _endpoint.Password;
-                };
-                methods.Add(interactive);
-            }
-
-            if (methods.Count == 0)
-                throw new InvalidOperationException("No password or private key is available for this session.");
-
-            ProxyTypes proxyType = _endpoint.ProxyType switch
-            {
-                TerminalProxyType.Socks4 => ProxyTypes.Socks4,
-                TerminalProxyType.Socks5 => ProxyTypes.Socks5,
-                TerminalProxyType.Http => ProxyTypes.Http,
-                _ => ProxyTypes.None,
-            };
-
-            Renci.SshNet.ConnectionInfo info = proxyType == ProxyTypes.None
-                ? new Renci.SshNet.ConnectionInfo(_endpoint.Host, _endpoint.Port, _endpoint.Username, methods.ToArray())
-                : new Renci.SshNet.ConnectionInfo(_endpoint.Host, _endpoint.Port, _endpoint.Username, proxyType,
-                    _endpoint.ProxyHost, _endpoint.ProxyPort, _endpoint.ProxyUser, string.Empty, methods.ToArray());
-            info.Timeout = TimeSpan.FromSeconds(20);
-
-            SftpClient client = new(info);
-            client.HostKeyReceived += (_, e) =>
-            {
-                HostKeyVerdict verdict = _knownHosts.Check(_endpoint.Host, _endpoint.Port, e.HostKeyName, e.FingerPrintSHA256);
-                _hostKeyChanged = verdict == HostKeyVerdict.Changed;
-                e.CanTrust = !_hostKeyChanged;
-            };
-
-            try
-            {
-                client.Connect();
-            }
-            catch (Exception) when (_hostKeyChanged)
-            {
-                client.Dispose();
-                throw new HostKeyChangedException(_endpoint.Host, _endpoint.Port);
-            }
-            catch
-            {
-                client.Dispose();
-                throw;
-            }
-            finally
-            {
-                foreach (IDisposable key in keys) key.Dispose();
-            }
-
+            SftpClient client = SshConnector.Connect(_endpoint, _knownHosts, info => new SftpClient(info));
             _client = client;
             HomeDirectory = RemotePath.Normalize(client.WorkingDirectory);
+        }
+
+        public void CreateFile(string path)
+        {
+            SftpClient client = Client();
+            if (client.Exists(path)) throw new IOException($"\"{RemotePath.FileName(path)}\" already exists.");
+            using SftpFileStream stream = client.Open(path, FileMode.CreateNew, FileAccess.Write);
+        }
+
+        /// <summary>Reads a whole remote file; refuses files larger than <paramref name="maxBytes"/>.</summary>
+        public byte[] ReadFile(string path, int maxBytes)
+        {
+            SftpClient client = Client();
+            long length = client.GetAttributes(path).Size;
+            if (length > maxBytes) throw new IOException($"The file is larger than {maxBytes / (1024 * 1024)} MB.");
+            using SftpFileStream remote = client.OpenRead(path);
+            using MemoryStream buffer = new();
+            remote.CopyTo(buffer);
+            return buffer.ToArray();
+        }
+
+        /// <summary>Replaces a remote file's content, keeping the file itself (owner and permissions stay).</summary>
+        public void WriteFile(string path, byte[] content)
+        {
+            using SftpFileStream remote = Client().Open(path, FileMode.Create, FileAccess.Write);
+            remote.Write(content, 0, content.Length);
+            remote.Flush();
+        }
+
+        /// <summary>Sets the permission bits from an octal text such as "644" or "0755".</summary>
+        public void ChangePermissions(string path, string octal)
+        {
+            Client().ChangePermissions(path, ParseMode(octal));
+        }
+
+        public static short ParseMode(string octal)
+        {
+            octal = (octal ?? string.Empty).Trim();
+            if (octal.Length is < 3 or > 4) throw new FormatException("Permissions are three or four octal digits, for example 644.");
+            foreach (char digit in octal)
+                if (digit is < '0' or > '7') throw new FormatException("Permissions are three or four octal digits, for example 644.");
+            // SSH.NET takes the digits as a decimal number: 755 means rwxr-xr-x.
+            return short.Parse(octal);
+        }
+
+        /// <summary>The permission digits ("755") of the "drwxr-xr-x" text shown in the listing.</summary>
+        public static string ModeOf(string permissions)
+        {
+            if (permissions == null || permissions.Length != 10) return string.Empty;
+            char[] digits = new char[3];
+            for (int group = 0; group < 3; group++)
+            {
+                int value = 0;
+                if (permissions[1 + group * 3] != '-') value += 4;
+                if (permissions[2 + group * 3] != '-') value += 2;
+                if (permissions[3 + group * 3] != '-') value += 1;
+                digits[group] = (char)('0' + value);
+            }
+
+            return new string(digits);
         }
 
         public List<RemoteEntry> List(string path)

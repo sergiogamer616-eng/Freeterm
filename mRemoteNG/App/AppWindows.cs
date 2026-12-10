@@ -476,6 +476,29 @@ namespace mRemoteNG.App
         }
 
         internal static UI.Freeterm.SftpWindow? ExistingSftpForm => _sftpForm is { IsDisposed: false } ? _sftpForm : null;
+
+        private static UI.Freeterm.ToolsWindow? _toolsForm;
+        private static UI.Freeterm.MacrosWindow? _macrosForm;
+
+        /// <summary>Freeterm's tools panel, created on first use.</summary>
+        internal static UI.Freeterm.ToolsWindow ToolsForm
+        {
+            get
+            {
+                if (_toolsForm == null || _toolsForm.IsDisposed) _toolsForm = new UI.Freeterm.ToolsWindow();
+                return _toolsForm;
+            }
+        }
+
+        /// <summary>Freeterm's macros panel, created on first use.</summary>
+        internal static UI.Freeterm.MacrosWindow MacrosForm
+        {
+            get
+            {
+                if (_macrosForm == null || _macrosForm.IsDisposed) _macrosForm = new UI.Freeterm.MacrosWindow();
+                return _macrosForm;
+            }
+        }
         internal static ErrorAndInfoWindow ErrorsForm { get; set; } = new ErrorAndInfoWindow();
         internal static UpdateWindow UpdateForm { get; set; } = new UpdateWindow();
         internal static OptionsWindow? OptionsFormWindow { get; private set; }

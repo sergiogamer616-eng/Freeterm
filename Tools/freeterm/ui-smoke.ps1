@@ -218,6 +218,72 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
         Save-Screen '11-e2e-connected'
         Start-Sleep -Seconds 6
         Save-Screen '12-e2e-file-panel'
+
+        # Macros: record a command typed in the terminal, save it and play it back.
+        function Find-Window([string]$title) {
+            foreach ($window in $desktop.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window)))) {
+                if ($window.Current.Name -like $title) { return $window }
+            }
+            return $null
+        }
+        if (-not (Click-Element $root 'Macros')) { $failures++ }
+        Save-Screen '13-macros-panel'
+        if (Click-Element $root 'Record new macro') {
+            Start-Sleep -Seconds 1
+            [System.Windows.Forms.SendKeys]::SendWait('echo freeterm-macro-ok{ENTER}')
+            Start-Sleep -Seconds 2
+            Save-Screen '14-macro-recording'
+            if (-not (Click-Element $root 'Stop recording')) { $failures++ }
+            Start-Sleep -Seconds 1
+            $saveDialog = Find-Window 'Save macro'
+            if ($null -eq $saveDialog) { Log 'save macro dialog NOT FOUND (nothing recorded?)'; $failures++ }
+            else {
+                Save-Screen '15-macro-save'
+                if (-not (Click-Element $saveDialog 'OK')) { [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') }
+                Start-Sleep -Seconds 1
+                if (-not (DoubleClick-Element $root 'Macro')) { $failures++ }
+                Start-Sleep -Seconds 3
+                Save-Screen '16-macro-played'
+            }
+        } else { $failures++ }
+        $macroFile = Join-Path $AppDir 'freeterm_macros.json'
+        if (Test-Path $macroFile) { Log "saved macros: $(Get-Content $macroFile -Raw)" } else { Log 'no macros file was written' }
+
+        # Tools: open the menu and one tool window of each kind.
+        function Click-Visible([string]$name) {
+            $condition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)
+            foreach ($element in $desktop.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)) {
+                $rect = $element.Current.BoundingRectangle
+                if ($rect.IsEmpty -or $element.Current.IsOffscreen) { continue }
+                Log ("visible element '{0}' at {1},{2}" -f $name, [int]$rect.X, [int]$rect.Y)
+                [FtNative]::SetCursorPos([int]($rect.X + $rect.Width / 2), [int]($rect.Y + $rect.Height / 2)) | Out-Null
+                Start-Sleep -Milliseconds 400
+                [FtNative]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+                [FtNative]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+                Start-Sleep -Milliseconds 1200
+                return $true
+            }
+            Log "visible element '$name' NOT FOUND"
+            return $false
+        }
+        $shot = 17
+        foreach ($tool in @('ASCII table', 'Running processes', 'Open network ports', 'SSH key generator', 'SSH tunnels (port forwarding)', 'Text editor', 'Compare files and folders', 'Tools panel')) {
+            if (-not (Click-Element $root 'Tools')) { $failures++; continue }
+            if ($shot -eq 17) { Save-Screen '17-tools-menu' }
+            if (-not (Click-Visible $tool)) { $failures++; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); continue }
+            Start-Sleep -Seconds 3
+            $shot++
+            Save-Screen ("$shot-tool-" + ($tool -replace '[^A-Za-z]+', '-').ToLower())
+            if ($tool -eq 'Tools panel') { continue }
+            $toolWindow = Find-Window "*$tool*"
+            if ($null -eq $toolWindow) { Log "tool window '$tool' NOT FOUND"; $failures++ }
+            else {
+                try { $toolWindow.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close() }
+                catch { Log "closing '$tool' failed: $_" }
+                Start-Sleep -Seconds 1
+            }
+        }
     }
 } else { Log 'no test SSH server: end-to-end connection test skipped' }
 

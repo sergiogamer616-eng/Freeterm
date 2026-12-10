@@ -82,6 +82,12 @@ namespace mRemoteNG.Config.Settings
 
                 if (persistString == typeof(mRemoteNG.UI.Freeterm.SftpWindow).ToString())
                     return AppWindows.SftpForm;
+
+                if (persistString == typeof(mRemoteNG.UI.Freeterm.ToolsWindow).ToString())
+                    return AppWindows.ToolsForm;
+
+                if (persistString == typeof(mRemoteNG.UI.Freeterm.MacrosWindow).ToString())
+                    return AppWindows.MacrosForm;
             }
             catch (Exception ex)
             {

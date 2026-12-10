@@ -14,6 +14,7 @@ using mRemoteNG.Freeterm.Sftp;
 using mRemoteNG.Themes;
 using mRemoteNG.UI.Controls;
 using mRemoteNG.UI.Forms;
+using mRemoteNG.UI.Freeterm.Toolbox;
 using mRemoteNG.UI.Window;
 using WeifenLuo.WinFormsUI.Docking;
 
@@ -37,7 +38,10 @@ namespace mRemoteNG.UI.Freeterm
         private const string GlyphFile = "";
 
         private readonly ToolStrip _toolbar = new();
-        private readonly TextBox _txtPath = new();
+        private readonly ComboBox _txtPath = new();
+        private readonly CheckBox _chkMonitor = new();
+        private readonly Label _lblMonitor = new();
+        private RemoteMonitor _monitor;
         private readonly ListView _list = new();
         private readonly Label _lblMessage = new();
         private readonly Button _btnConnect = new();
@@ -51,8 +55,8 @@ namespace mRemoteNG.UI.Freeterm
         private readonly List<Image> _ownedImages = new();
         private readonly KnownHostsStore _knownHosts;
 
-        private ToolStripButton _btnUp, _btnHome, _btnRefresh, _btnDownload, _btnUpload, _btnNewFolder, _btnDelete;
-        private ToolStripMenuItem _mnuDownload, _mnuRename, _mnuDelete, _mnuCopyPath, _mnuNewFolder, _mnuUpload, _mnuRefresh;
+        private ToolStripButton _btnUp, _btnHome, _btnRefresh, _btnDownload, _btnUpload, _btnNewFolder, _btnNewFile, _btnDelete;
+        private ToolStripMenuItem _mnuDownload, _mnuRename, _mnuDelete, _mnuCopyPath, _mnuNewFolder, _mnuNewFile, _mnuEdit, _mnuPermissions, _mnuUpload, _mnuRefresh;
 
         private ConnectionInfo _connection;
         private ConnectionInfo _wanted;
@@ -97,10 +101,17 @@ namespace mRemoteNG.UI.Freeterm
             _btnDownload = AddToolButton(FreetermStrings.SftpDownload, DownloadSelected);
             _btnUpload = AddToolButton(FreetermStrings.SftpUpload, UploadWithDialog);
             _btnNewFolder = AddToolButton(FreetermStrings.SftpNewFolder, NewFolder);
+            _btnNewFile = AddToolButton(FreetermStrings.SftpNewFile, NewFile);
             _btnDelete = AddToolButton(FreetermStrings.SftpDelete, DeleteSelected);
 
             _txtPath.Dock = DockStyle.Top;
-            _txtPath.BorderStyle = BorderStyle.FixedSingle;
+            _txtPath.DropDownStyle = ComboBoxStyle.DropDown;
+            _txtPath.AccessibleName = FreetermStrings.SftpPath;
+            // Picking an earlier folder from the list goes there at once.
+            _txtPath.SelectionChangeCommitted += (_, _) =>
+            {
+                if (_txtPath.SelectedItem is string chosen) BeginInvoke(new Action(() => Navigate(chosen)));
+            };
             _txtPath.KeyDown += (_, e) =>
             {
                 if (e.KeyCode != Keys.Enter) return;
@@ -135,12 +146,15 @@ namespace mRemoteNG.UI.Freeterm
                 if (e.Data?.GetData(DataFormats.FileDrop) is string[] paths && paths.Length > 0) Upload(paths);
             };
 
+            _mnuEdit = AddMenuItem(FreetermStrings.SftpEdit, EditSelected);
             _mnuDownload = AddMenuItem(FreetermStrings.SftpDownload, DownloadSelected);
             _mnuUpload = AddMenuItem(FreetermStrings.SftpUpload, UploadWithDialog);
             _menu.Items.Add(new ToolStripSeparator());
             _mnuRename = AddMenuItem(FreetermStrings.SftpRename, RenameSelected);
             _mnuDelete = AddMenuItem(FreetermStrings.SftpDelete, DeleteSelected);
+            _mnuPermissions = AddMenuItem(FreetermStrings.SftpChangePermissions, ChangePermissions);
             _mnuNewFolder = AddMenuItem(FreetermStrings.SftpNewFolder, NewFolder);
+            _mnuNewFile = AddMenuItem(FreetermStrings.SftpNewFile, NewFile);
             _menu.Items.Add(new ToolStripSeparator());
             _mnuCopyPath = AddMenuItem(FreetermStrings.SftpCopyPath, CopyPath);
             _mnuRefresh = AddMenuItem(FreetermStrings.SftpRefresh, () => Navigate(_path));
@@ -184,15 +198,31 @@ namespace mRemoteNG.UI.Freeterm
             statusBar.Controls.Add(_btnCancel, 2, 0);
             _statusBar = statusBar;
 
+            _chkMonitor.Text = FreetermStrings.SftpMonitor;
+            _chkMonitor.AutoSize = true;
+            _chkMonitor.Margin = new Padding(0, 0, 8, 0);
+            _chkMonitor.CheckedChanged += (_, _) => UpdateMonitor();
+            _lblMonitor.AutoSize = true;
+            _lblMonitor.Margin = new Padding(0, 2, 0, 0);
+            _monitorBar.Dock = DockStyle.Bottom;
+            _monitorBar.AutoSize = true;
+            _monitorBar.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            _monitorBar.WrapContents = true;
+            _monitorBar.Padding = new Padding(6, 4, 4, 2);
+            _monitorBar.Controls.Add(_chkMonitor);
+            _monitorBar.Controls.Add(_lblMonitor);
+
             // Dock order: the last control added claims its edge first.
             Controls.Add(_list);
             Controls.Add(_messagePanel);
             Controls.Add(_txtPath);
             Controls.Add(_toolbar);
+            Controls.Add(_monitorBar);
             Controls.Add(statusBar);
         }
 
         private TableLayoutPanel _statusBar;
+        private readonly FlowLayoutPanel _monitorBar = new();
 
         private ToolStripButton AddToolButton(string text, Action action)
         {
@@ -234,6 +264,9 @@ namespace mRemoteNG.UI.Freeterm
             _lblMessage.ForeColor = _palette.Muted;
             _statusBar.BackColor = _palette.Surface;
             _lblStatus.ForeColor = _palette.Muted;
+            _monitorBar.BackColor = _palette.Surface;
+            _chkMonitor.ForeColor = _palette.Text;
+            _lblMonitor.ForeColor = _palette.Muted;
             _palette.StyleInput(_txtPath);
             _palette.StyleButton(_btnConnect, primary: true);
             _palette.StyleButton(_btnForget);
@@ -248,7 +281,7 @@ namespace mRemoteNG.UI.Freeterm
             (ToolStripButton Button, string Glyph)[] buttons =
             {
                 (_btnUp, GlyphUp), (_btnHome, GlyphHome), (_btnRefresh, GlyphRefresh), (_btnDownload, GlyphDownload),
-                (_btnUpload, GlyphUpload), (_btnNewFolder, GlyphNewFolder), (_btnDelete, GlyphDelete),
+                (_btnUpload, GlyphUpload), (_btnNewFolder, GlyphNewFolder), (_btnNewFile, "\uE8A5"), (_btnDelete, GlyphDelete),
             };
             foreach ((ToolStripButton button, string glyph) in buttons)
                 button.Image = Own(FreetermToolbar.DrawGlyph(glyph, 16, _palette.Text));
@@ -378,6 +411,7 @@ namespace mRemoteNG.UI.Freeterm
                     {
                         _session = session;
                         ShowEntries(session.HomeDirectory, entries);
+                        UpdateMonitor();
                     }, session.Dispose);
                 }
                 catch (Exception ex)
@@ -403,6 +437,7 @@ namespace mRemoteNG.UI.Freeterm
             _session = null;
             _busy = false;
             if (old != null) Task.Run(old.Dispose);
+            StopMonitor();
             _list.Items.Clear();
             EndProgress(string.Empty);
         }
@@ -454,6 +489,10 @@ namespace mRemoteNG.UI.Freeterm
         private void ShowEntries(string path, List<RemoteEntry> entries)
         {
             _path = path;
+            // The folder goes to the top of the history list; the list keeps the last fifteen.
+            _txtPath.Items.Remove(path);
+            _txtPath.Items.Insert(0, path);
+            while (_txtPath.Items.Count > 15) _txtPath.Items.RemoveAt(_txtPath.Items.Count - 1);
             _txtPath.Text = path;
             _txtPath.Enabled = true;
             _messagePanel.Visible = false;
@@ -527,7 +566,7 @@ namespace mRemoteNG.UI.Freeterm
 
             if (!entry.IsLink)
             {
-                DownloadSelected();
+                EditSelected();
                 return;
             }
 
@@ -543,7 +582,7 @@ namespace mRemoteNG.UI.Freeterm
                 Post(generation, () =>
                 {
                     if (directory) Navigate(entry.FullPath);
-                    else DownloadSelected();
+                    else EditSelected();
                 });
             });
         }
@@ -568,6 +607,7 @@ namespace mRemoteNG.UI.Freeterm
             _btnRefresh.Enabled = ready;
             _btnUpload.Enabled = ready;
             _btnNewFolder.Enabled = ready;
+            _btnNewFile.Enabled = ready;
             _btnDownload.Enabled = selected > 0;
             _btnDelete.Enabled = selected > 0;
             _mnuDownload.Enabled = selected > 0;
@@ -576,6 +616,9 @@ namespace mRemoteNG.UI.Freeterm
             _mnuCopyPath.Enabled = selected == 1;
             _mnuUpload.Enabled = ready;
             _mnuNewFolder.Enabled = ready;
+            _mnuNewFile.Enabled = ready;
+            _mnuEdit.Enabled = selected == 1;
+            _mnuPermissions.Enabled = selected == 1;
             _mnuRefresh.Enabled = ready;
         }
 
@@ -720,6 +763,102 @@ namespace mRemoteNG.UI.Freeterm
             RunQuick(session => session.CreateDirectory(target));
         }
 
+        private void NewFile()
+        {
+            if (_session == null || _busy) return;
+            string name = Ask(FreetermStrings.SftpNewFile, FreetermStrings.SftpNewFilePrompt, string.Empty);
+            if (name == null) return;
+            string target = RemotePath.Combine(_path, name);
+            RunQuick(session => session.CreateFile(target));
+        }
+
+        // Opens a remote text file in the editor; saving there writes it back to the server.
+        private void EditSelected()
+        {
+            RemoteEntry entry = SelectedEntries().FirstOrDefault();
+            SftpSession session = _session;
+            if (entry == null || session == null || _busy) return;
+            if (entry.IsDirectory)
+            {
+                Navigate(entry.FullPath);
+                return;
+            }
+
+            int generation = _generation;
+            string path = entry.FullPath;
+            string title = $"{entry.Name} ({session.Endpoint.Host})";
+            _lblStatus.Text = string.Format(FreetermStrings.SftpLoading, entry.Name);
+            Task.Run(() =>
+            {
+                try
+                {
+                    byte[] content = session.ReadFile(path, TextDocument.MaxBytes);
+                    Post(generation, () =>
+                    {
+                        try
+                        {
+                            TextEditorForm.OpenRemote(title, content, edited => Task.Run(() => session.WriteFile(path, edited)), FrmMain.Default);
+                            _lblStatus.Text = string.Empty;
+                        }
+                        catch (Exception ex)
+                        {
+                            _lblStatus.Text = string.Format(FreetermStrings.SftpCannotEdit, ex.Message);
+                        }
+                    });
+                }
+                catch (Exception ex)
+                {
+                    Post(generation, () => _lblStatus.Text = string.Format(FreetermStrings.SftpCannotEdit, ex.Message));
+                }
+            });
+        }
+
+        private void ChangePermissions()
+        {
+            RemoteEntry entry = SelectedEntries().FirstOrDefault();
+            if (entry == null || _session == null || _busy) return;
+            string mode = Ask(FreetermStrings.SftpChangePermissions, string.Format(FreetermStrings.SftpPermissionsPrompt, entry.Name), SftpSession.ModeOf(entry.Permissions));
+            if (mode == null) return;
+            try { SftpSession.ParseMode(mode); }
+            catch (FormatException ex)
+            {
+                _lblStatus.Text = string.Format(FreetermStrings.SftpFailed, ex.Message);
+                return;
+            }
+
+            RunQuick(session => session.ChangePermissions(entry.FullPath, mode));
+        }
+
+        private void UpdateMonitor()
+        {
+            StopMonitor();
+            SftpSession session = _session;
+            if (!_chkMonitor.Checked || session == null) return;
+
+            int generation = _generation;
+            _lblMonitor.Text = FreetermStrings.ToolWorking;
+            _monitor = new RemoteMonitor(session.Endpoint, _knownHosts, (stats, error) => Post(generation, () =>
+            {
+                if (stats != null)
+                {
+                    _lblMonitor.Text = stats.Describe();
+                    return;
+                }
+
+                // Monitoring stopped on its own: say why and leave the box unticked.
+                StopMonitor();
+                _chkMonitor.Checked = false;
+                _lblMonitor.Text = error ?? string.Empty;
+            }));
+        }
+
+        private void StopMonitor()
+        {
+            _monitor?.Dispose();
+            _monitor = null;
+            _lblMonitor.Text = string.Empty;
+        }
+
         private void RenameSelected()
         {
             RemoteEntry entry = SelectedEntries().FirstOrDefault();
@@ -774,6 +913,7 @@ namespace mRemoteNG.UI.Freeterm
                 ThemeManager.getInstance().ThemeChanged -= ApplyPanelTheme;
                 _generation++;
                 _transferCancel?.Cancel();
+                _monitor?.Dispose();
                 _session?.Dispose();
                 _session = null;
                 foreach (Image image in _ownedImages) image.Dispose();
