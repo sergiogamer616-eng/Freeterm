@@ -355,6 +355,12 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
                 if (-not (DoubleClick-Element $root "$($env:FREETERM_SFTP_HOST) ($($env:FREETERM_PW_USER))")) { $failures++ }
                 Start-Sleep -Seconds 25
                 Save-Screen '31-password-login'
+                # What the SSH server made of the login, so a refused account can be told from a Freeterm fault.
+                try {
+                    Get-WinEvent -LogName 'OpenSSH/Operational' -MaxEvents 60 -ErrorAction Stop |
+                        Where-Object { $_.Message -match $env:FREETERM_PW_USER } | Select-Object -First 6 |
+                        ForEach-Object { Log ("sshd: " + ($_.Message -replace '\s+', ' ')) }
+                } catch { Log "sshd events not readable: $_" }
             }
         } else { Log 'no test account: password login test skipped' }
 

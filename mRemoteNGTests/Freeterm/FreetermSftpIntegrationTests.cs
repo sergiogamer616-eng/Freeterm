@@ -40,6 +40,20 @@ public class FreetermSftpIntegrationTests
         catch (IOException) { /* best effort */ }
     }
 
+    // The build creates a throwaway account with a made-up password for this.
+    [Test]
+    public void LogsInWithAUserAndPassword()
+    {
+        string user = Environment.GetEnvironmentVariable("FREETERM_PW_USER");
+        string password = Environment.GetEnvironmentVariable("FREETERM_PW_PASS");
+        if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(password)) Assert.Ignore("No test account configured.");
+
+        SftpEndpoint endpoint = new() { Host = _endpoint.Host, Port = 22, Username = user, Password = password };
+        using SftpSession session = new(endpoint, new KnownHostsStore(_knownHosts));
+        session.Connect();
+        Assert.That(session.IsConnected, Is.True);
+    }
+
     [Test]
     public void BrowseUploadDownloadRenameAndDeleteAgainstARealServer()
     {
