@@ -154,6 +154,14 @@ Save-Screen '06-multiexec'
 if (-not (Click-Element $root 'Settings')) { $failures++ }
 Start-Sleep -Seconds 2
 Save-Screen '07-settings'
+[System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 800
+# The settings window is modal: if Escape did not reach it, close it, or nothing else can be clicked.
+$leftOpen = $desktop.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+    (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, 'Freeterm configuration')))
+if ($null -ne $leftOpen) {
+    Log 'settings window still open after Escape; closing it'
+    try { $leftOpen.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close() } catch { Log "closing settings failed: $_"; $failures++ }
+}
 
 # End to end: create a session for the runner's own SSH server, connect and look at the file panel.
 function Set-EditValue($root, [string]$name, [string]$value) {
@@ -363,6 +371,46 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
                 } catch { Log "sshd events not readable: $_" }
             }
         } else { Log 'no test account: password login test skipped' }
+
+        # The settings window: every tab, then hide a toolbar button, see it gone, and restore it.
+        if (Click-Element $root 'Settings') {
+            Start-Sleep -Seconds 2
+            $settings = Find-Window 'Freeterm configuration'
+            if ($null -eq $settings) { Log 'settings window NOT FOUND'; $failures++ }
+            else {
+                foreach ($tab in @('General', 'Terminal', 'X11', 'SSH', 'Display', 'Toolbar', 'Misc')) {
+                    if (-not (Click-Element $settings $tab)) { $failures++ }
+                    Save-Screen ("40-settings-" + $tab.ToLower())
+                }
+                if (-not (Click-Element $settings 'SSH')) { $failures++ }
+                if (-not (Set-EditValue $settings 'SSH keepalive, in seconds (0 = off)' '45')) { Log 'keepalive not settable through automation (not counted)' }
+                if (-not (Click-Element $settings 'Toolbar')) { $failures++ }
+                if (-not (Click-Element $settings 'Servers')) { $failures++ }
+                Save-Screen '41-settings-toolbar-servers-unticked'
+                if (-not (Click-Element $settings 'OK')) { $failures++ }
+                Start-Sleep -Seconds 2
+                Save-Screen '42-toolbar-without-servers'
+                if ($null -ne (Find-Element $root 'Servers')) { Log 'the Servers button is still on the bar after hiding it'; $failures++ }
+                $settingsFile = Join-Path $AppDir 'freeterm_settings.json'
+                if (Test-Path $settingsFile) { Log "saved settings: $((Get-Content $settingsFile -Raw) -replace '\s+', ' ')" } else { Log 'no settings file was written'; $failures++ }
+                $defaults = Get-ItemProperty -Path 'HKCU:\Software\SimonTatham\PuTTY\Sessions\Freeterm-Default' -ErrorAction SilentlyContinue
+                if ($null -eq $defaults) { Log 'terminal defaults session NOT written'; $failures++ } else { Log "terminal defaults: font '$($defaults.Font)' $($defaults.FontHeight), keepalive $($defaults.PingIntervalSecs) s" }
+
+                if (Click-Element $root 'Settings') {
+                    Start-Sleep -Seconds 2
+                    $settings = Find-Window 'Freeterm configuration'
+                    if ($null -eq $settings) { Log 'settings window NOT FOUND (second time)'; $failures++ }
+                    else {
+                        if (-not (Click-Element $settings 'Toolbar')) { $failures++ }
+                        if (-not (Click-Element $settings 'Restore defaults')) { $failures++ }
+                        if (-not (Click-Element $settings 'OK')) { $failures++ }
+                        Start-Sleep -Seconds 2
+                        if ($null -eq (Find-Element $root 'Servers')) { Log 'the Servers button did NOT come back'; $failures++ }
+                        Save-Screen '43-toolbar-restored'
+                    }
+                } else { $failures++ }
+            }
+        } else { $failures++ }
 
         # Passwords management: the list (passwords hidden), the master password dialog, and the
         # refusal to show anything while no master password is set.

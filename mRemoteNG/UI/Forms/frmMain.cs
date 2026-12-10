@@ -264,7 +264,12 @@ namespace mRemoteNG.UI.Forms
                 UpdateWindowTitle();
                 try { PlaceHostBar(); _hostBar?.Follow(value); }
                 catch (Exception ex) { Runtime.MessageCollector.AddExceptionStackTrace("Updating the status bar failed.", ex); }
-                try { AppWindows.SftpForm.FollowAndReveal(value); }
+                try
+                {
+                    mRemoteNG.Freeterm.FreetermSettings options = mRemoteNG.Freeterm.FreetermSettings.Current;
+                    if (options.SftpPanelEnabled && options.SftpAutoSwitch) AppWindows.SftpForm.FollowAndReveal(value);
+                    else if (options.SftpPanelEnabled) AppWindows.SftpForm.Follow(value);
+                }
                 catch (Exception ex) { Runtime.MessageCollector.AddExceptionStackTrace("Updating the file panel failed.", ex); }
             }
         }
@@ -315,10 +320,12 @@ namespace mRemoteNG.UI.Forms
                 SetLayout();
 
             ShowHidePanelTabs();
-            ShowHome();
+            if (mRemoteNG.Freeterm.FreetermSettings.Current.OpenHomeAtStartup) ShowHome();
             _sideRail.Normalize();
             ViewSettings = mRemoteNG.Freeterm.FreetermViewSettings.Load(ViewSettingsPath);
             ApplyViewSettings(save: false);
+            ApplyFreetermSettings();
+            StartXServerIfWanted();
             // Not started yet: PuTTY's mid-session settings dialog has no "Load" button, so the zoom
             // cannot apply a new font size this way. Until it can, Ctrl + wheel is left to the terminal.
 
@@ -1213,6 +1220,50 @@ namespace mRemoteNG.UI.Forms
             }
         }
 
+        /// <summary>Opens Freeterm's settings window; the old options stay reachable from it.</summary>
+        internal void ShowFreetermSettings()
+        {
+            try
+            {
+                using mRemoteNG.UI.Freeterm.Toolbox.SettingsDialog dialog = new(this);
+                dialog.ShowDialog(this);
+            }
+            catch (Exception ex)
+            {
+                Runtime.MessageCollector.AddExceptionStackTrace("Showing the Freeterm settings failed.", ex);
+            }
+        }
+
+        /// <summary>The captions of the top bar's buttons, by id.</summary>
+        internal string ToolbarCaption(string id) => _freetermToolbar.CaptionOf(id);
+
+        /// <summary>Makes the window match the settings that are not part of the View menu.</summary>
+        internal void ApplyFreetermSettings()
+        {
+            try
+            {
+                _freetermToolbar.ApplyButtons(mRemoteNG.Freeterm.FreetermSettings.Current.ToolbarButtons);
+            }
+            catch (Exception ex)
+            {
+                Runtime.MessageCollector.AddExceptionStackTrace("Applying the Freeterm settings failed.", ex);
+            }
+        }
+
+        private static void StartXServerIfWanted()
+        {
+            try
+            {
+                if (!mRemoteNG.Freeterm.FreetermSettings.Current.StartXServerAtStartup) return;
+                if (mRemoteNG.Freeterm.XServerLauncher.FindExecutable() == null || mRemoteNG.Freeterm.XServerLauncher.IsRunning) return;
+                mRemoteNG.Freeterm.XServerLauncher.Start();
+            }
+            catch (Exception ex)
+            {
+                Runtime.MessageCollector.AddExceptionStackTrace("Starting the X server with Freeterm failed.", ex);
+            }
+        }
+
         /// <summary>Shows Freeterm's start tab in the general panel, creating it on first use.</summary>
         internal void ShowHome()
         {
@@ -1223,7 +1274,7 @@ namespace mRemoteNG.UI.Forms
                     _homeWindow = new mRemoteNG.UI.Freeterm.HomeWindow();
                     _homeWindow.NewSessionRequested += (_, _) => _freetermToolbar.NewSession();
                     _homeWindow.ShowSessionsRequested += (_, _) => _freetermToolbar.ShowSessions();
-                    _homeWindow.SettingsRequested += (_, _) => AppWindows.Show(WindowType.Options);
+                    _homeWindow.SettingsRequested += (_, _) => ShowFreetermSettings();
                 }
 
                 ConnectionWindow generalPanel = GetOrCreateGeneralPanel();

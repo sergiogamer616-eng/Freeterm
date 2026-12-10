@@ -111,7 +111,7 @@ namespace mRemoteNG.Freeterm.Toolbox
             SshClient client = SshConnector.Connect(tunnel.ToEndpoint(password), knownHosts, info => new SshClient(info));
             try
             {
-                client.KeepAliveInterval = TimeSpan.FromSeconds(30);
+                client.KeepAliveInterval = mRemoteNG.Freeterm.FreetermSettings.Current.SshKeepAliveInterval;
                 ForwardedPort port = tunnel.Kind switch
                 {
                     TunnelKind.Local => new ForwardedPortLocal("127.0.0.1", (uint)tunnel.ListenPort, tunnel.DestinationHost.Trim(), (uint)tunnel.DestinationPort),

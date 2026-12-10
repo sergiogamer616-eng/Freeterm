@@ -424,7 +424,15 @@ namespace mRemoteNG.Connection.Protocol
 
                 CommandLineArguments arguments = new() { EscapeForShell = false };
 
-                arguments.Add("-load", InterfaceControl.Info.PuttySession);
+                // A session without terminal settings of its own uses Freeterm's defaults once the user has set any.
+                string savedSession = InterfaceControl.Info.PuttySession;
+                if (InterfaceControl.Info is not PuttySessionInfo)
+                {
+                    try { savedSession = new mRemoteNG.UI.Freeterm.PuttySessionStore().Resolve(savedSession); }
+                    catch (Exception ex) { Runtime.MessageCollector.AddExceptionStackTrace("Reading Freeterm's terminal defaults failed.", ex); }
+                }
+
+                arguments.Add("-load", savedSession);
 
                 if (!(InterfaceControl.Info is PuttySessionInfo))
                 {

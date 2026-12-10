@@ -624,6 +624,7 @@ namespace mRemoteNG.UI.Freeterm
                 try
                 {
                     if (PuttyTerminalSettings.IsFreetermSession(puttySession)) _terminal = _puttyStore.Load(puttySession);
+                    else if (_terminalManaged) _terminal = _puttyStore.LoadDefaults();
                 }
                 catch (Exception ex)
                 {
@@ -911,7 +912,7 @@ namespace mRemoteNG.UI.Freeterm
                 string ownSession = PuttyTerminalSettings.SessionNameFor(_connection.ConstantID);
                 try
                 {
-                    if (!_terminal.IsDefault() || _puttyStore.Exists(ownSession))
+                    if (!_terminal.IsDefault(_puttyStore.LoadDefaults()) || _puttyStore.Exists(ownSession))
                     {
                         _puttyStore.Save(ownSession, _terminal);
                         _connection.PuttySession = ownSession;

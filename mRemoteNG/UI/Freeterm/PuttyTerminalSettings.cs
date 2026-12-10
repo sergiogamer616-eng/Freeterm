@@ -23,6 +23,9 @@ namespace mRemoteNG.UI.Freeterm
     {
         public const string SessionPrefix = "Freeterm-";
 
+        /// <summary>The saved session that holds Freeterm's own terminal defaults, once the user has set any.</summary>
+        public const string DefaultsSession = SessionPrefix + "Default";
+
         public string FontName { get; set; } = "Consolas";
         public int FontSize { get; set; } = 10;
         public Color Foreground { get; set; } = Color.FromArgb(187, 187, 187);
@@ -43,15 +46,16 @@ namespace mRemoteNG.UI.Freeterm
             puttySessionName.StartsWith(SessionPrefix, StringComparison.OrdinalIgnoreCase);
 
         /// <summary>True when every value is what a session without its own settings would get.</summary>
-        public bool IsDefault()
+        public bool IsDefault(PuttyTerminalSettings baseline = null)
         {
-            PuttyTerminalSettings defaults = new();
+            PuttyTerminalSettings defaults = baseline ?? new PuttyTerminalSettings();
             return FontName == defaults.FontName && FontSize == defaults.FontSize &&
                    Foreground.ToArgb() == defaults.Foreground.ToArgb() &&
                    Background.ToArgb() == defaults.Background.ToArgb() &&
                    TerminalType == defaults.TerminalType &&
                    BackspaceSendsCtrlH == defaults.BackspaceSendsCtrlH &&
-                   !LogToFile && ProxyType == TerminalProxyType.None;
+                   LogToFile == defaults.LogToFile && (!LogToFile || LogFile == defaults.LogFile) &&
+                   ProxyType == TerminalProxyType.None;
         }
     }
 
@@ -108,7 +112,9 @@ namespace mRemoteNG.UI.Freeterm
             using RegistryKey key = Registry.CurrentUser.CreateSubKey(_sessionsKey + "\\" + sessionName);
             if (key == null) throw new InvalidOperationException("The PuTTY session could not be created in the registry.");
 
-            if (isNew) CopyValuesFrom(PuttyDefaultSession, key);
+            // A new session starts from Freeterm's defaults when there are any, else from PuTTY's.
+            bool ownDefaults = !sessionName.Equals(PuttyTerminalSettings.DefaultsSession, StringComparison.OrdinalIgnoreCase) && Exists(PuttyTerminalSettings.DefaultsSession);
+            if (isNew) CopyValuesFrom(ownDefaults ? PuttyTerminalSettings.DefaultsSession : PuttyDefaultSession, key);
 
             key.SetValue("Present", 1, RegistryValueKind.DWord);
             key.SetValue("Font", settings.FontName ?? string.Empty, RegistryValueKind.String);
@@ -135,6 +141,41 @@ namespace mRemoteNG.UI.Freeterm
             key.SetValue("ProxyPort", Math.Clamp(settings.ProxyPort, 1, 65535), RegistryValueKind.DWord);
             key.SetValue("ProxyUsername", proxy ? (settings.ProxyUser ?? string.Empty).Trim() : string.Empty, RegistryValueKind.String);
         }
+
+        /// <summary>Freeterm's terminal defaults, or the built-in ones while none have been saved.</summary>
+        public PuttyTerminalSettings LoadDefaults() =>
+            Exists(PuttyTerminalSettings.DefaultsSession) ? Load(PuttyTerminalSettings.DefaultsSession) : new PuttyTerminalSettings();
+
+        /// <summary>
+        /// Saves Freeterm's terminal defaults and the SSH keepalive. The keepalive is written to every
+        /// session Freeterm manages, so it also reaches the ones with settings of their own.
+        /// </summary>
+        public void SaveDefaults(PuttyTerminalSettings settings, int keepAliveSeconds)
+        {
+            Save(PuttyTerminalSettings.DefaultsSession, settings);
+            using RegistryKey sessions = Registry.CurrentUser.OpenSubKey(_sessionsKey, writable: true);
+            if (sessions == null) return;
+            foreach (string name in sessions.GetSubKeyNames())
+            {
+                if (!PuttyTerminalSettings.IsFreetermSession(name)) continue;
+                using RegistryKey key = sessions.OpenSubKey(name, writable: true);
+                key?.SetValue("PingIntervalSecs", Math.Clamp(keepAliveSeconds, 0, 3600), RegistryValueKind.DWord);
+                key?.SetValue("PingInterval", 0, RegistryValueKind.DWord);
+            }
+        }
+
+        /// <summary>
+        /// The saved session a terminal should load: a session without one of its own gets Freeterm's
+        /// defaults once they exist, and PuTTY's own "Default Settings" until then.
+        /// </summary>
+        public string Resolve(string puttySession)
+        {
+            bool unset = string.IsNullOrWhiteSpace(puttySession) || puttySession.Equals("Default Settings", StringComparison.OrdinalIgnoreCase);
+            return unset && Exists(PuttyTerminalSettings.DefaultsSession) ? PuttyTerminalSettings.DefaultsSession : puttySession;
+        }
+
+        /// <summary>Where the terminal output of a session goes when it is logged to a folder: one file per host and day.</summary>
+        public static string LogFileIn(string folder) => System.IO.Path.Combine(folder.Trim(), "&H_&Y&M&D.log");
 
         public void Copy(string fromSession, string toSession)
         {

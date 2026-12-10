@@ -22,7 +22,7 @@ namespace mRemoteNG.UI.Freeterm
         public static string SessionsTip => Spanish ? "Mostrar las sesiones guardadas" : "Show saved sessions";
         public static string ToolsTip => Spanish ? "Herramientas de red y utilidades" : "Network tools and utilities";
         public static string MultiExecTip => Spanish ? "Enviar un comando a varias sesiones a la vez" : "Send a command to several sessions at once";
-        public static string SettingsTip => Spanish ? "Abrir los ajustes" : "Open settings";
+        public static string SettingsTip => Spanish ? "Abrir la configuración" : "Open the configuration";
         public static string HelpTip => Spanish ? "Acerca de Freeterm" : "About Freeterm";
         public static string ExitTip => Spanish ? "Cerrar Freeterm" : "Close Freeterm";
 
@@ -406,6 +406,42 @@ namespace mRemoteNG.UI.Freeterm
         public static string MasterForgetWarning => Spanish
             ? "Freeterm la pedirá cada vez que arranque. Si la olvidas no hay forma de recuperar las sesiones guardadas."
             : "Freeterm will ask for it every time it starts. If you forget it there is no way to recover the saved sessions.";
+
+        // Settings window
+        public static string SettingsTitle => Spanish ? "Configuración de Freeterm" : "Freeterm configuration";
+        public static string SettingsOpenHome => Spanish ? "Abrir la pestaña Inicio al arrancar" : "Open the Home tab at startup";
+        public static string SettingsTerminalNote => Spanish
+            ? "Valores por defecto del terminal. Se aplican a las sesiones que no tienen ajustes de terminal propios; las que los tienen se cambian en su diálogo de sesión."
+            : "Terminal defaults. They apply to sessions without terminal settings of their own; those that have them are changed in their session dialog.";
+        public static string SettingsLogToFolder => Spanish ? "Guardar la salida del terminal en esta carpeta (un archivo por servidor y día)" : "Save terminal output to this folder (one file per host and day)";
+        public static string SettingsLogFolder => Spanish ? "Carpeta del registro del terminal" : "Terminal log folder";
+        public static string SettingsLogFolderMissing => Spanish ? "Elige una carpeta que exista para el registro del terminal." : "Pick an existing folder for the terminal log.";
+        public static string SettingsStartXServer => Spanish ? "Arrancar el servidor X (VcXsrv) al iniciar Freeterm" : "Start the X server (VcXsrv) when Freeterm starts";
+        public static string SettingsXServerMissing => Spanish ? "VcXsrv no está instalado en este equipo; el botón Servidor X explica cómo conseguirlo." : "VcXsrv is not installed on this computer; the X server button explains how to get it.";
+        public static string SettingsKeepAlive => Spanish ? "Keepalive de SSH, en segundos (0 = desactivado)" : "SSH keepalive, in seconds (0 = off)";
+        public static string SettingsKeepAliveNote => Spanish
+            ? "Evita que el servidor o un cortafuegos cierren una conexión inactiva. Vale para los terminales, el panel de archivos y los túneles; las conexiones ya abiertas no cambian."
+            : "Stops the server or a firewall from closing an idle connection. It applies to terminals, the file panel and tunnels; connections already open do not change.";
+        public static string SettingsSftpPanel => Spanish ? "Conectar el panel de archivos (SFTP) a la sesión SSH activa" : "Connect the file panel (SFTP) to the active SSH session";
+        public static string SettingsSftpSwitch => Spanish ? "Pasar al panel de archivos automáticamente al conectar" : "Switch to the file panel automatically on connect";
+        public static string SettingsMonitoring => Spanish ? "Monitorización: barra de estado del servidor bajo el terminal" : "Monitoring: remote host status bar under the terminal";
+        public static string SettingsTheme => Spanish ? "Tema" : "Theme";
+        public static string SettingsThemeNote => Spanish ? "El tema nuevo se aplica al reiniciar Freeterm." : "A new theme is applied when Freeterm restarts.";
+        public static string SettingsThemeRestart => Spanish ? "Reinicia Freeterm para aplicar el tema elegido." : "Restart Freeterm to apply the chosen theme.";
+        public static string SettingsMenuBar => Spanish ? "Mostrar el menú" : "Show the menu bar";
+        public static string SettingsButtonsBar => Spanish ? "Mostrar la barra de botones" : "Show the buttons bar";
+        public static string SettingsButtonSize => Spanish ? "Tamaño de los botones" : "Button size";
+        public static string SettingsToolbarButtons => Spanish ? "Botones de la barra" : "Toolbar buttons";
+        public static string SettingsToolbarNote => Spanish
+            ? "Marca los botones que quieres en la barra superior y ordénalos. Ajustes siempre se muestra; Servidor X y Salir se quedan en el extremo derecho."
+            : "Tick the buttons you want on the top bar and put them in order. Settings is always shown; X server and Exit stay at the far right.";
+        public static string SettingsMoveUp => Spanish ? "Subir" : "Move up";
+        public static string SettingsMoveDown => Spanish ? "Bajar" : "Move down";
+        public static string SettingsToolbarReset => Spanish ? "Restaurar" : "Restore defaults";
+        public static string SettingsClassic => Spanish ? "Opciones avanzadas (clásicas)…" : "Advanced (classic) options…";
+        public static string SettingsClassicNote => Spanish
+            ? "Las opciones heredadas de mRemoteNG (arranque y salida, pestañas, conexiones, credenciales, seguridad, copias de seguridad…) siguen en su ventana de siempre."
+            : "The options inherited from mRemoteNG (startup and exit, tabs, connections, credentials, security, backups…) are still in their usual window.";
 
         public static string HomeHint => Spanish
             ? "Para conectar rápido, escribe usuario@servidor en la barra de conexión rápida y pulsa Intro."

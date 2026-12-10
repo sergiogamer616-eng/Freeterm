@@ -104,7 +104,7 @@ namespace mRemoteNG.UI.Controls
             _btnMultiExec = AddButton(GlyphMultiExec, (_, _) => _mainForm.ToggleMultiSshToolbar());
             _btnTunneling = AddButton(GlyphTunneling, (_, _) => ToolForm.ShowSingle("tunnels", () => new TunnelsForm()));
             Items.Add(new ToolStripSeparator());
-            _btnSettings = AddButton(GlyphSettings, (_, _) => AppWindows.Show(WindowType.Options));
+            _btnSettings = AddButton(GlyphSettings, (_, _) => _mainForm.ShowFreetermSettings());
             _btnHelp = AddButton(GlyphHelp, (_, _) => ShowAbout());
 
             _btnExit = AddButton(GlyphExit, (_, _) => _mainForm.Close());
@@ -114,12 +114,54 @@ namespace mRemoteNG.UI.Controls
             _btnXServer.Alignment = ToolStripItemAlignment.Right;
 
             _hoverTimer.Tick += HoverTimer_Tick;
+            _separator = Items.OfType<ToolStripSeparator>().First();
+            _buttonsById = new Dictionary<string, ToolStripItem>
+            {
+                ["session"] = _btnSession, ["servers"] = _btnServers, ["tools"] = _btnTools, ["sessions"] = _btnSessions,
+                ["view"] = _btnView, ["split"] = _btnSplit, ["multiexec"] = _btnMultiExec, ["tunneling"] = _btnTunneling,
+                ["settings"] = _btnSettings, ["help"] = _btnHelp, ["xserver"] = _btnXServer, ["exit"] = _btnExit,
+            };
 
             ApplyLanguage();
             ApplyTheme();
         }
 
         #region Public surface
+
+        private readonly ToolStripSeparator _separator;
+        private readonly Dictionary<string, ToolStripItem> _buttonsById;
+
+        /// <summary>The caption of a button, for the settings window that lets the user pick and order them.</summary>
+        internal string CaptionOf(string id) => _buttonsById.TryGetValue(id, out ToolStripItem item) ? item.Text : id;
+
+        /// <summary>
+        /// Shows these buttons in this order and hides the rest. The X server and Exit buttons stay
+        /// at the far end; the separator stays in front of the settings button.
+        /// </summary>
+        internal void ApplyButtons(IEnumerable<string> order)
+        {
+            List<string> ids = mRemoteNG.Freeterm.FreetermSettings.NormalizeToolbar(order);
+            SuspendLayout();
+            try
+            {
+                Items.Clear();
+                foreach (string id in ids.Where(id => _buttonsById[id].Alignment != ToolStripItemAlignment.Right))
+                {
+                    if (id == "settings" && Items.Count > 0) Items.Add(_separator);
+                    Items.Add(_buttonsById[id]);
+                }
+
+                // Right-aligned items are laid out from the edge inwards, so the last of the list goes in first.
+                foreach (string id in ids.Where(id => _buttonsById[id].Alignment == ToolStripItemAlignment.Right).Reverse())
+                    Items.Add(_buttonsById[id]);
+            }
+            finally
+            {
+                ResumeLayout();
+            }
+
+            RebuildLayout();
+        }
 
         public void ApplyLanguage()
         {
