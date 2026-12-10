@@ -34,6 +34,7 @@ public static class FtNative {
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string className, string title);
 }
 '@
 [FtNative]::SetProcessDPIAware() | Out-Null
@@ -214,10 +215,12 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
             }
             return $null
         }
-        $alert = Find-Window '*Security Alert*'
-        if ($null -ne $alert) {
-            Log "host key prompt: '$($alert.Current.Name)'"
-            if (-not (Click-Element $alert 'Accept')) { [System.Windows.Forms.SendKeys]::SendWait('%a') }
+        $alertHandle = [FtNative]::FindWindow([NullString]::Value, 'PuTTY Security Alert')
+        if ($alertHandle -ne [IntPtr]::Zero) {
+            Log "host key prompt found (window $alertHandle)"
+            [FtNative]::SetForegroundWindow($alertHandle) | Out-Null
+            Start-Sleep -Milliseconds 500
+            [System.Windows.Forms.SendKeys]::SendWait('%a')
             Start-Sleep -Seconds 6
         } else { Log 'no host key prompt seen' }
         Save-Screen '11-e2e-connected'

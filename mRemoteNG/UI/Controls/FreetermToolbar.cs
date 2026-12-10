@@ -380,7 +380,6 @@ namespace mRemoteNG.UI.Controls
         {
             ToolStripItemCollection items = _btnTools.DropDownItems;
             // The drop-down is its own window with its own renderer; give it the toolbar's colours.
-            _btnTools.DropDown.Renderer = new FreetermMenuRenderer(this);
             _btnTools.DropDown.BackColor = MenuBack;
             _btnTools.DropDown.ForeColor = ForeColor;
             foreach (ToolStripItem old in items.Cast<ToolStripItem>().ToList()) old.Dispose();
@@ -494,34 +493,6 @@ namespace mRemoteNG.UI.Controls
     }
 
     /// <summary>
-    /// Paints the toolbar's drop-down menus. The icon column is filled with the menu colour by
-    /// hand: the stock renderer leaves it light under a dark theme, which hides light icons.
-    /// </summary>
-    [SupportedOSPlatform("windows")]
-    internal sealed class FreetermMenuRenderer : ToolStripProfessionalRenderer
-    {
-        private readonly FreetermToolbar _toolbar;
-
-        public FreetermMenuRenderer(FreetermToolbar toolbar) : base(new FreetermMenuColors(toolbar))
-        {
-            _toolbar = toolbar;
-            RoundedEdges = false;
-        }
-
-        protected override void OnRenderImageMargin(ToolStripRenderEventArgs e)
-        {
-            using SolidBrush brush = new(_toolbar.MenuBack);
-            e.Graphics.FillRectangle(brush, e.AffectedBounds);
-        }
-
-        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
-        {
-            using SolidBrush brush = new(_toolbar.MenuBack);
-            e.Graphics.FillRectangle(brush, e.AffectedBounds);
-        }
-    }
-
-    /// <summary>
     /// Paints the Freeterm toolbar flat: no gradients or borders, a rounded fill that fades
     /// in under the pointer, and a thin accent line under the hovered button.
     /// </summary>
@@ -530,7 +501,9 @@ namespace mRemoteNG.UI.Controls
     {
         private readonly FreetermToolbar _toolbar;
 
-        public FreetermToolbarRenderer(FreetermToolbar toolbar)
+        // A button's own drop-down is painted by its toolbar's renderer, not by the renderer set on
+        // the drop-down, so this class also paints the menus and carries their colours.
+        public FreetermToolbarRenderer(FreetermToolbar toolbar) : base(new FreetermMenuColors(toolbar))
         {
             _toolbar = toolbar;
             RoundedEdges = false;
@@ -538,13 +511,14 @@ namespace mRemoteNG.UI.Controls
 
         protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
         {
-            if (e.ToolStrip != _toolbar)
-            {
-                base.OnRenderToolStripBackground(e);
-                return;
-            }
+            using SolidBrush brush = new(e.ToolStrip == _toolbar ? _toolbar.BackColor : _toolbar.MenuBack);
+            e.Graphics.FillRectangle(brush, e.AffectedBounds);
+        }
 
-            using SolidBrush brush = new(_toolbar.BackColor);
+        // The stock icon column stays light under a dark theme, which hides light icons.
+        protected override void OnRenderImageMargin(ToolStripRenderEventArgs e)
+        {
+            using SolidBrush brush = new(_toolbar.MenuBack);
             e.Graphics.FillRectangle(brush, e.AffectedBounds);
         }
 
