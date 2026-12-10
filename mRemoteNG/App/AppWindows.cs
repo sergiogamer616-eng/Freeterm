@@ -462,6 +462,20 @@ namespace mRemoteNG.App
         internal static ConnectionTreeWindow? ExistingTreeForm => _treeForm;
 
         internal static ConfigWindow ConfigForm { get; set; } = new ConfigWindow();
+
+        private static UI.Freeterm.SftpWindow? _sftpForm;
+
+        /// <summary>Freeterm's file panel, created on first use.</summary>
+        internal static UI.Freeterm.SftpWindow SftpForm
+        {
+            get
+            {
+                if (_sftpForm == null || _sftpForm.IsDisposed) _sftpForm = new UI.Freeterm.SftpWindow();
+                return _sftpForm;
+            }
+        }
+
+        internal static UI.Freeterm.SftpWindow? ExistingSftpForm => _sftpForm is { IsDisposed: false } ? _sftpForm : null;
         internal static ErrorAndInfoWindow ErrorsForm { get; set; } = new ErrorAndInfoWindow();
         internal static UpdateWindow UpdateForm { get; set; } = new UpdateWindow();
         internal static OptionsWindow? OptionsFormWindow { get; private set; }

@@ -143,6 +143,9 @@ if ($null -eq $dialog) {
     Start-Sleep -Seconds 1
 }
 
+if (-not (Click-Element $root 'Files')) { $failures++ }
+Save-Screen '05f-file-panel'
+
 if (-not (Click-Element $root 'MultiExec')) { $failures++ }
 Save-Screen '06-multiexec'
 

@@ -236,6 +236,8 @@ namespace mRemoteNG.UI.Forms
 
                 _selectedConnection = value;
                 UpdateWindowTitle();
+                try { AppWindows.ExistingSftpForm?.Follow(value); }
+                catch (Exception ex) { Runtime.MessageCollector.AddExceptionStackTrace("Updating the file panel failed.", ex); }
             }
         }
 
@@ -286,6 +288,7 @@ namespace mRemoteNG.UI.Forms
 
             ShowHidePanelTabs();
             ShowHome();
+            EnsureFilePanel();
 
             Runtime.ConnectionsService.ConnectionsLoaded += ConnectionsServiceOnConnectionsLoaded;
             Runtime.ConnectionsService.ConnectionsSaved += ConnectionsServiceOnConnectionsSaved;
@@ -1065,6 +1068,44 @@ namespace mRemoteNG.UI.Forms
         }
 
         internal void ToggleMultiSshToolbar() => viewMenu._mMenViewMultiSshToolbar.PerformClick();
+
+        /// <summary>
+        /// Puts the file panel next to the sessions tree the first time, as a tab behind it.
+        /// Once it is part of the saved layout its place and visibility are the user's.
+        /// </summary>
+        internal void EnsureFilePanel()
+        {
+            try
+            {
+                mRemoteNG.UI.Freeterm.SftpWindow panel = AppWindows.SftpForm;
+                if (panel.DockPanel != null) return;
+
+                if (AppWindows.TreeForm.Pane != null) panel.Show(AppWindows.TreeForm.Pane, null);
+                else panel.Show(pnlDock, DockState.DockLeft);
+                AppWindows.TreeForm.Activate();
+            }
+            catch (Exception ex)
+            {
+                Runtime.MessageCollector.AddExceptionStackTrace("Showing the file panel failed.", ex);
+            }
+        }
+
+        /// <summary>Brings the file panel to the front, wherever the user docked it.</summary>
+        internal void ShowFilePanel()
+        {
+            try
+            {
+                mRemoteNG.UI.Freeterm.SftpWindow panel = AppWindows.SftpForm;
+                if (panel.DockPanel == null) EnsureFilePanel();
+                panel.Show(pnlDock);
+                panel.Activate();
+                panel.Follow(SelectedConnection);
+            }
+            catch (Exception ex)
+            {
+                Runtime.MessageCollector.AddExceptionStackTrace("Showing the file panel failed.", ex);
+            }
+        }
 
         /// <summary>Shows Freeterm's start tab in the general panel, creating it on first use.</summary>
         internal void ShowHome()

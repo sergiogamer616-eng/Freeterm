@@ -92,6 +92,47 @@ namespace mRemoteNG.UI.Freeterm
         public static string CopySettings => Spanish ? "Copiar ajustes de la sesión" : "Copy session settings";
         public static string PasteSettings => Spanish ? "Pegar ajustes de la sesión" : "Paste session settings";
 
+        // File panel
+        public static string Files => Spanish ? "Archivos" : "Files";
+        public static string FilesTip => Spanish ? "Mostrar el panel de archivos (SFTP)" : "Show the file panel (SFTP)";
+        public static string SftpTitle => "Sftp";
+        public static string SftpNoSession => Spanish ? "Abre una sesión SSH para ver sus archivos." : "Open an SSH session to see its files.";
+        public static string SftpNotSsh => Spanish ? "La pestaña activa no es una sesión SSH." : "The active tab is not an SSH session.";
+        public static string SftpNeedsCredentials => Spanish ? "Esta sesión no tiene guardados usuario y contraseña o clave. Pulsa Conectar para indicarlos." : "This session has no saved user and password or key. Press Connect to enter them.";
+        public static string SftpJumpHost => Spanish ? "Esta sesión pasa por una pasarela SSH ({0}); el panel de archivos aún no admite pasarelas." : "This session goes through an SSH gateway ({0}); the file panel does not support gateways yet.";
+        public static string SftpConnecting => Spanish ? "Conectando con {0}…" : "Connecting to {0}…";
+        public static string SftpLoading => Spanish ? "Cargando {0}…" : "Loading {0}…";
+        public static string SftpItems => Spanish ? "{0} elementos" : "{0} items";
+        public static string SftpFailed => Spanish ? "No se pudo completar: {0}" : "Could not complete: {0}";
+        public static string SftpHostKeyChanged => Spanish
+            ? "La clave del servidor {0} ha cambiado desde la última vez y se ha rechazado la conexión. Si el cambio es legítimo, pulsa «Olvidar servidor» y vuelve a conectar."
+            : "The host key of {0} changed since last time and the connection was refused. If the change is legitimate, press \"Forget server\" and connect again.";
+        public static string SftpForgetHost => Spanish ? "Olvidar servidor" : "Forget server";
+        public static string SftpUp => Spanish ? "Subir un nivel" : "Up one level";
+        public static string SftpHome => Spanish ? "Carpeta personal" : "Home folder";
+        public static string SftpRefresh => Spanish ? "Actualizar" : "Refresh";
+        public static string SftpDownload => Spanish ? "Descargar" : "Download";
+        public static string SftpUpload => Spanish ? "Subir archivos…" : "Upload files…";
+        public static string SftpNewFolder => Spanish ? "Nueva carpeta" : "New folder";
+        public static string SftpDelete => Spanish ? "Eliminar" : "Delete";
+        public static string SftpRename => Spanish ? "Renombrar" : "Rename";
+        public static string SftpCopyPath => Spanish ? "Copiar ruta" : "Copy path";
+        public static string SftpName => Spanish ? "Nombre" : "Name";
+        public static string SftpSize => Spanish ? "Tamaño" : "Size";
+        public static string SftpModified => Spanish ? "Modificado" : "Modified";
+        public static string SftpPermissions => Spanish ? "Permisos" : "Permissions";
+        public static string SftpChooseFolder => Spanish ? "Elige la carpeta donde guardar" : "Choose the folder to save to";
+        public static string SftpDownloading => Spanish ? "Descargando {0} ({1} %)" : "Downloading {0} ({1}%)";
+        public static string SftpUploading => Spanish ? "Subiendo {0} ({1} %)" : "Uploading {0} ({1}%)";
+        public static string SftpDone => Spanish ? "Hecho." : "Done.";
+        public static string SftpCancelled => Spanish ? "Cancelado." : "Cancelled.";
+        public static string SftpConfirmDeleteOne => Spanish ? "¿Eliminar «{0}» del servidor? No se puede deshacer." : "Delete \"{0}\" from the server? This cannot be undone.";
+        public static string SftpConfirmDeleteMany => Spanish ? "¿Eliminar {0} elementos del servidor? Las carpetas se eliminan con todo su contenido. No se puede deshacer." : "Delete {0} items from the server? Folders are deleted with everything inside. This cannot be undone.";
+        public static string SftpFolderWarning => Spanish ? " Es una carpeta: se eliminará con todo su contenido." : " It is a folder: everything inside will be deleted.";
+        public static string SftpNewFolderPrompt => Spanish ? "Nombre de la nueva carpeta" : "Name of the new folder";
+        public static string SftpRenamePrompt => Spanish ? "Nuevo nombre" : "New name";
+        public static string SftpDropHint => Spanish ? "Arrastra archivos aquí para subirlos." : "Drop files here to upload them.";
+
         // Tree menu and ping
         public static string EditSession => Spanish ? "Editar sesión…" : "Edit session…";
         public static string PingHost => Spanish ? "Hacer ping al servidor" : "Ping host";

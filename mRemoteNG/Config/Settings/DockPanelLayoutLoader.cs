@@ -79,6 +79,9 @@ namespace mRemoteNG.Config.Settings
 
                 if (persistString == typeof(ErrorAndInfoWindow).ToString())
                     return AppWindows.ErrorsForm;
+
+                if (persistString == typeof(mRemoteNG.UI.Freeterm.SftpWindow).ToString())
+                    return AppWindows.SftpForm;
             }
             catch (Exception ex)
             {

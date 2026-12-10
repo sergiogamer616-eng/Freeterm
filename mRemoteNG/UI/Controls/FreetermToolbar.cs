@@ -25,6 +25,7 @@ namespace mRemoteNG.UI.Controls
         // Glyphs shared by "Segoe Fluent Icons" (Windows 11) and "Segoe MDL2 Assets" (Windows 10).
         private const string GlyphSession = "";
         private const string GlyphSessions = "";
+        private const string GlyphFiles = "\uE8B7";
         private const string GlyphTools = "";
         private const string GlyphMultiExec = "";
         private const string GlyphSettings = "";
@@ -47,6 +48,7 @@ namespace mRemoteNG.UI.Controls
 
         private readonly ToolStripButton _btnSession;
         private readonly ToolStripButton _btnSessions;
+        private readonly ToolStripButton _btnFiles;
         private readonly ToolStripDropDownButton _btnTools;
         private readonly ToolStripButton _btnMultiExec;
         private readonly ToolStripButton _btnSettings;
@@ -78,6 +80,7 @@ namespace mRemoteNG.UI.Controls
 
             _btnSession = AddButton(GlyphSession, (_, _) => NewSession());
             _btnSessions = AddButton(GlyphSessions, (_, _) => ShowSessions());
+            _btnFiles = AddButton(GlyphFiles, (_, _) => _mainForm.ShowFilePanel());
 
             _btnTools = new ToolStripDropDownButton { ShowDropDownArrow = false };
             _btnTools.DropDownOpening += (_, _) => BuildToolsMenu();
@@ -105,6 +108,7 @@ namespace mRemoteNG.UI.Controls
         {
             SetText(_btnSession, FreetermStrings.Session, FreetermStrings.SessionTip);
             SetText(_btnSessions, FreetermStrings.Sessions, FreetermStrings.SessionsTip);
+            SetText(_btnFiles, FreetermStrings.Files, FreetermStrings.FilesTip);
             SetText(_btnTools, FreetermStrings.Tools, FreetermStrings.ToolsTip);
             SetText(_btnMultiExec, FreetermStrings.MultiExec, FreetermStrings.MultiExecTip);
             SetText(_btnSettings, FreetermStrings.Settings, FreetermStrings.SettingsTip);
