@@ -353,8 +353,7 @@ namespace mRemoteNG.UI.Controls
         {
             try
             {
-                AppWindows.TreeForm.Show(_mainForm.pnlDock);
-                AppWindows.TreeForm.Activate();
+                _mainForm.ShowSidePanel(AppWindows.TreeForm);
             }
             catch (Exception ex)
             {

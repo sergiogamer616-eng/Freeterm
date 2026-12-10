@@ -306,16 +306,16 @@ namespace mRemoteNG.UI.Freeterm
         }
 
         /// <summary>
-        /// Follows the session and, when it is an SSH session, brings the panel's tab forward in
-        /// its pane without taking the keyboard from the terminal. A panel the user closed stays closed.
+        /// Follows the session and, when it is an SSH session, shows the panel in the side pane
+        /// without taking the keyboard from the terminal. A side pane the user folded away stays folded.
         /// </summary>
         public void FollowAndReveal(ConnectionInfo connection)
         {
             _wanted = connection;
             try
             {
-                if (SftpEndpoint.Supports(connection) && DockPanel != null && !IsHidden && Pane != null && Pane.ActiveContent != this)
-                    Pane.ActiveContent = this;
+                bool showing = DockPanel != null && !IsHidden && Pane != null && Pane.ActiveContent == this;
+                if (SftpEndpoint.Supports(connection) && !showing) FrmMain.Default.RevealSidePanelQuietly(this);
             }
             catch (Exception ex)
             {

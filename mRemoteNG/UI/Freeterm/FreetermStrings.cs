@@ -148,6 +148,7 @@ namespace mRemoteNG.UI.Freeterm
         public static string Close => Spanish ? "Cerrar" : "Close";
 
         // Tools, macros and the additions to the file panel
+        public static string RailTab => Spanish ? "Pestaña {0}" : "{0} tab";
         public static string ToolsPanel => Spanish ? "Panel de herramientas" : "Tools panel";
         public static string ToolSectionSystem => Spanish ? "Sistema" : "System";
         public static string ToolSectionOffice => Spanish ? "Oficina" : "Office";

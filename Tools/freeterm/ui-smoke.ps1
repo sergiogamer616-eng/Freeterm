@@ -268,6 +268,15 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
             Log "visible element '$name' NOT FOUND"
             return $false
         }
+        # The vertical tabs: each one shows its panel; a second click folds the side pane away.
+        foreach ($tab in @('Sessions', 'Tools', 'Macros', 'Sftp')) {
+            if (-not (Click-Element $root "$tab tab")) { $failures++ }
+            Save-Screen ("16-rail-" + $tab.ToLower())
+        }
+        if (-not (Click-Element $root 'Sftp tab')) { $failures++ }
+        Save-Screen '16-rail-folded'
+        if (-not (Click-Element $root 'Macros tab')) { $failures++ }
+
         $shot = 17
         foreach ($tool in @('ASCII table', 'Running processes', 'Open network ports', 'SSH key generator', 'SSH tunnels (port forwarding)', 'Text editor', 'Compare files and folders', 'Tools panel')) {
             if (-not (Click-Element $root 'Tools')) { $failures++; continue }
