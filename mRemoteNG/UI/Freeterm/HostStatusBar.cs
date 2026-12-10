@@ -20,17 +20,26 @@ using ConnectionInfo = mRemoteNG.Connection.ConnectionInfo;
 namespace mRemoteNG.UI.Freeterm
 {
     /// <summary>
-    /// The bar under the terminals with the state of the server of the active SSH session:
-    /// name, processor, memory, network traffic, uptime, user and disks. It reads them over a
-    /// connection of its own every few seconds and hides itself when there is nothing to show.
+    /// The bar under the terminals with the state of the server of the active SSH session, laid
+    /// out as a row of boxed cells: host, processor with a live graph, memory, upload, download,
+    /// uptime, user and one cell per disk, with a close button at the far end. It reads the
+    /// figures over a connection of its own and hides itself when there is nothing to show.
     /// </summary>
     [SupportedOSPlatform("windows")]
-    public sealed class HostStatusBar : StatusStrip
+    public sealed class HostStatusBar : Control
     {
-        private const int IntervalMs = 3000;
+        private const int IntervalMs = 2000;
+        private const int HistoryLength = 40;
+
+        private sealed record Cell(string Glyph, Color IconColor, string Text, bool Graph = false);
+
         private readonly KnownHostsStore _knownHosts;
-        private readonly ToolStripStatusLabel _close;
-        private readonly List<Image> _ownedImages = new();
+        private readonly Dictionary<(string Glyph, int Argb, int Size), Image> _icons = new();
+        private readonly Queue<double> _cpuHistory = new();
+        private readonly Font _font = new("Segoe UI", 8.25F, FontStyle.Regular, GraphicsUnit.Point);
+        private List<Cell> _cells = new();
+        private Rectangle _closeBounds;
+        private bool _closeHot;
         private CancellationTokenSource _cancel;
         private ConnectionInfo _connection;
         private bool _enabled = true;
@@ -43,25 +52,21 @@ namespace mRemoteNG.UI.Freeterm
         {
             Name = "freetermHostStatus";
             Dock = DockStyle.Bottom;
-            SizingGrip = false;
-            ShowItemToolTips = true;
+            Height = 24;
             Visible = false;
-            RenderMode = ToolStripRenderMode.System;
+            TabStop = false;
+            AccessibleName = FreetermStrings.ViewStatusBar;
+            SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             _knownHosts = new KnownHostsStore(Path.Combine(SettingsFileInfo.SettingsPath ?? Path.GetTempPath(), "sftp_known_hosts.txt"));
-            _close = new ToolStripStatusLabel { Alignment = ToolStripItemAlignment.Right, IsLink = false, ToolTipText = FreetermStrings.StatusBarClose, AccessibleName = FreetermStrings.StatusBarClose };
-            _close.Click += (_, _) => CloseRequested?.Invoke(this, EventArgs.Empty);
-            ThemeManager.getInstance().ThemeChanged += ApplyTheme;
-            ApplyTheme();
+            ThemeManager.getInstance().ThemeChanged += Invalidate;
         }
 
-        private void ApplyTheme()
+        private float DpiFactor => (IsHandleCreated ? DeviceDpi : 96) / 96f;
+
+        protected override void OnHandleCreated(EventArgs e)
         {
-            FreetermPalette palette = FreetermPalette.Current();
-            BackColor = palette.Surface;
-            ForeColor = palette.Text;
-            Image old = _close.Image;
-            _close.Image = FreetermToolbar.DrawGlyph("", 16, palette.Danger);
-            old?.Dispose();
+            base.OnHandleCreated(e);
+            Height = (int)Math.Round(24 * DpiFactor);
         }
 
         /// <summary>Turns the bar on or off as a whole (the View menu and the bar's own close button).</summary>
@@ -113,6 +118,7 @@ namespace mRemoteNG.UI.Freeterm
             _cancel?.Cancel();
             _cancel?.Dispose();
             _cancel = null;
+            _cpuHistory.Clear();
             Visible = false;
         }
 
@@ -132,9 +138,11 @@ namespace mRemoteNG.UI.Freeterm
                     clock.Restart();
                     if (cancel.IsCancellationRequested || !sample.HasData) return; // not a Linux server: no bar
                     HostStatus status = HostStatus.Between(previous, sample, seconds);
+                    bool first = previous == null;
                     previous = sample;
-                    Post(generation, () => Render(status));
-                    if (cancel.WaitHandle.WaitOne(IntervalMs)) return;
+                    // The first reading has no rates yet: the bar appears with the second one, a moment later.
+                    if (!first) Post(generation, () => Render(status));
+                    if (cancel.WaitHandle.WaitOne(first ? 700 : IntervalMs)) return;
                 }
             }
             catch (Exception ex)
@@ -155,72 +163,160 @@ namespace mRemoteNG.UI.Freeterm
         private void Render(HostStatus status)
         {
             HostSample sample = status.Sample;
-            List<(string Glyph, string Text, string Tip)> cells = new()
+            CultureInfo culture = CultureInfo.CurrentCulture;
+            _cpuHistory.Enqueue(status.CpuPercent);
+            while (_cpuHistory.Count > HistoryLength) _cpuHistory.Dequeue();
+
+            Color green = Color.FromArgb(86, 196, 92), blue = Color.FromArgb(70, 150, 235), red = Color.FromArgb(226, 72, 96);
+            Color amber = Color.FromArgb(230, 170, 70), grey = Color.FromArgb(150, 170, 190);
+            double usedGb = (sample.MemoryTotalKb - sample.MemoryAvailableKb) / 1048576.0, totalGb = sample.MemoryTotalKb / 1048576.0;
+            TimeSpan up = TimeSpan.FromSeconds(sample.UptimeSeconds);
+            string uptime = up.TotalDays >= 1 ? string.Format(FreetermStrings.StatusDays, (int)up.TotalDays)
+                : up.TotalHours >= 1 ? $"{(int)up.TotalHours} h" : $"{(int)up.TotalMinutes} min";
+
+            List<Cell> cells = new()
             {
-                ("", sample.Host, FreetermStrings.StatusHost),
-                ("", string.Format(CultureInfo.InvariantCulture, "{0:0} %", status.CpuPercent), FreetermStrings.StatusCpu),
-                ("", status.Memory, FreetermStrings.StatusMemory),
-                ("", string.Format(CultureInfo.InvariantCulture, "{0:0.00} Mb/s", status.UploadMbps), FreetermStrings.StatusUpload),
-                ("", string.Format(CultureInfo.InvariantCulture, "{0:0.00} Mb/s", status.DownloadMbps), FreetermStrings.StatusDownload),
-                ("", status.Uptime, FreetermStrings.StatusUptime),
-                ("", sample.Sessions > 0 ? $"{sample.User} (x{sample.Sessions})" : sample.User, FreetermStrings.StatusUser),
+                new("", red, sample.Host),
+                new("", green, string.Format(culture, "{0:0}%", status.CpuPercent)),
+                new(null, green, null, Graph: true),
+                new("", green, string.Format(culture, "{0:0.00} GB / {1:0.00} GB", usedGb, totalGb)),
+                new("", green, string.Format(culture, "{0:0.00} Mb/s", status.UploadMbps)),
+                new("", blue, string.Format(culture, "{0:0.00} Mb/s", status.DownloadMbps)),
+                new("", grey, uptime),
+                new("", amber, sample.Sessions > 0 ? $"{sample.User} (x{sample.Sessions})" : sample.User),
             };
-            foreach ((string mount, int percent) in sample.Disks) cells.Add((cells.Count == 7 ? "" : null, $"{mount}: {percent} %", FreetermStrings.StatusDisk));
-
-            FreetermPalette palette = FreetermPalette.Current();
-            SuspendLayout();
-            try
+            bool firstDisk = true;
+            foreach ((string mount, int percent) in sample.Disks)
             {
-                // The cells are reused: rebuilding them every few seconds would make the bar flicker.
-                int wanted = cells.Count;
-                while (Items.Count - 1 > wanted) { ToolStripItem extra = Items[Items.Count - 2]; Items.Remove(extra); extra.Dispose(); }
-                if (!Items.Contains(_close)) Items.Add(_close);
-                while (Items.Count - 1 < wanted)
-                {
-                    Items.Insert(Items.Count - 1, new ToolStripStatusLabel
-                    {
-                        BorderSides = ToolStripStatusLabelBorderSides.Right, BorderStyle = Border3DStyle.Etched,
-                        ImageAlign = ContentAlignment.MiddleLeft, TextImageRelation = TextImageRelation.ImageBeforeText, Padding = new Padding(4, 0, 6, 0),
-                    });
-                }
-
-                for (int i = 0; i < wanted; i++)
-                {
-                    ToolStripStatusLabel label = (ToolStripStatusLabel)Items[i];
-                    label.Text = cells[i].Text;
-                    label.ToolTipText = cells[i].Tip;
-                    label.ForeColor = palette.Text;
-                    if (!Equals(label.Tag, cells[i].Glyph))
-                    {
-                        label.Tag = cells[i].Glyph;
-                        if (cells[i].Glyph != null)
-                        {
-                            Image image = FreetermToolbar.DrawGlyph(cells[i].Glyph, 16, palette.Accent);
-                            _ownedImages.Add(image);
-                            label.Image = image;
-                        }
-                        else label.Image = null;
-                    }
-                }
-            }
-            finally
-            {
-                ResumeLayout(true);
+                cells.Add(new(firstDisk ? "" : null, grey, $"{mount}: {percent}%"));
+                firstDisk = false;
             }
 
+            _cells = cells;
             Visible = true;
+            Invalidate();
+        }
+
+        private Image Icon(string glyph, Color color, int size)
+        {
+            var key = (glyph, color.ToArgb(), size);
+            if (!_icons.TryGetValue(key, out Image image))
+            {
+                image = FreetermToolbar.DrawGlyph(glyph, size, color);
+                _icons[key] = image;
+            }
+
+            return image;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            FreetermPalette palette = FreetermPalette.Current();
+            Graphics g = e.Graphics;
+            g.Clear(palette.Back);
+            float scale = DpiFactor;
+            int pad = (int)Math.Round(6 * scale), iconSize = (int)Math.Round(16 * scale), graphWidth = (int)Math.Round(48 * scale);
+            int top = 1, height = Height - 2;
+            using Pen border = new(palette.Border);
+            using SolidBrush cellBack = new(palette.Surface);
+
+            // The close button keeps its place at the far end; cells that do not fit before it are left out.
+            _closeBounds = new Rectangle(Width - height - pad, top, height, height);
+            int x = (int)Math.Round(2 * scale);
+            foreach (Cell cell in _cells)
+            {
+                int textWidth = cell.Text == null ? 0 : TextRenderer.MeasureText(g, cell.Text, _font, Size.Empty, TextFormatFlags.NoPadding).Width;
+                int width = cell.Graph ? graphWidth : pad + (cell.Glyph != null ? iconSize + pad / 2 : 0) + textWidth + pad;
+                if (x + width > _closeBounds.Left - pad) break;
+                Rectangle bounds = new(x, top, width, height - 1);
+
+                if (cell.Graph)
+                {
+                    g.FillRectangle(Brushes.Black, bounds);
+                    DrawGraph(g, Rectangle.Inflate(bounds, -1, -2), cell.IconColor);
+                }
+                else
+                {
+                    g.FillRectangle(cellBack, bounds);
+                    int textX = x + pad;
+                    if (cell.Glyph != null)
+                    {
+                        g.DrawImage(Icon(cell.Glyph, cell.IconColor, iconSize), textX, top + (height - iconSize) / 2);
+                        textX += iconSize + pad / 2;
+                    }
+
+                    TextRenderer.DrawText(g, cell.Text, _font, new Rectangle(textX, top, textWidth + pad, height), palette.Text,
+                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+                }
+
+                g.DrawRectangle(border, bounds);
+                x += width + (int)Math.Round(2 * scale);
+            }
+
+            Color closeColor = _closeHot ? Color.FromArgb(255, 110, 110) : Color.FromArgb(226, 60, 60);
+            g.DrawImage(Icon("", closeColor, iconSize), _closeBounds.Left + (_closeBounds.Width - iconSize) / 2, top + (height - iconSize) / 2);
+        }
+
+        // The processor use of the last samples, newest at the right, filled under the line.
+        private void DrawGraph(Graphics g, Rectangle area, Color color)
+        {
+            double[] values = _cpuHistory.ToArray();
+            if (values.Length < 2 || area.Width < 4 || area.Height < 4) return;
+            float step = area.Width / (float)(HistoryLength - 1);
+            PointF[] line = new PointF[values.Length];
+            for (int i = 0; i < values.Length; i++)
+            {
+                float px = area.Right - (values.Length - 1 - i) * step;
+                float py = area.Bottom - (float)(Math.Clamp(values[i], 0, 100) / 100.0 * area.Height);
+                line[i] = new PointF(px, py);
+            }
+
+            PointF[] fill = new PointF[line.Length + 2];
+            line.CopyTo(fill, 0);
+            fill[^2] = new PointF(line[^1].X, area.Bottom);
+            fill[^1] = new PointF(line[0].X, area.Bottom);
+            System.Drawing.Drawing2D.SmoothingMode previous = g.SmoothingMode;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using (SolidBrush under = new(Color.FromArgb(90, color))) g.FillPolygon(under, fill);
+            using (Pen pen = new(color, 1.2f)) g.DrawLines(pen, line);
+            g.SmoothingMode = previous;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            bool hot = _closeBounds.Contains(e.Location);
+            if (hot == _closeHot) return;
+            _closeHot = hot;
+            Cursor = hot ? Cursors.Hand : Cursors.Default;
+            Invalidate(_closeBounds);
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            if (!_closeHot) return;
+            _closeHot = false;
+            Cursor = Cursors.Default;
+            Invalidate(_closeBounds);
+        }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e);
+            if (e.Button == MouseButtons.Left && _closeBounds.Contains(e.Location)) CloseRequested?.Invoke(this, EventArgs.Empty);
         }
 
         protected override void Dispose(bool disposing)
         {
             if (disposing)
             {
-                ThemeManager.getInstance().ThemeChanged -= ApplyTheme;
+                ThemeManager.getInstance().ThemeChanged -= Invalidate;
                 _generation++;
                 _cancel?.Cancel();
-                foreach (Image image in _ownedImages) image.Dispose();
-                _ownedImages.Clear();
-                _close.Image?.Dispose();
+                foreach (Image image in _icons.Values) image.Dispose();
+                _icons.Clear();
+                _font.Dispose();
             }
 
             base.Dispose(disposing);

@@ -353,6 +353,7 @@ namespace mRemoteNG.UI.Freeterm
 
         public static string ViewStatusBar => Spanish ? "Barra de estado del servidor" : "Remote host status bar";
         public static string StatusBarClose => Spanish ? "Ocultar la barra de estado (vuelve desde Vista)" : "Hide the status bar (bring it back from View)";
+        public static string StatusDays => Spanish ? "{0} días" : "{0} days";
         public static string StatusHost => Spanish ? "Servidor" : "Host";
         public static string StatusCpu => Spanish ? "Uso del procesador" : "Processor use";
         public static string StatusMemory => Spanish ? "Memoria usada / total" : "Memory used / total";

@@ -314,7 +314,8 @@ public class FreetermHostStatusTests
         "    lo: 999999 10 0 0 0 0 0 0 999999 10 0 0 0 0 0 0\n" +
         $"  eth0: {rx} 100 0 0 0 0 0 0 {tx} 90 0 0 0 0 0 0\n---\n" +
         "8121600.55\n---\nl1\n4\n---\n" +
-        "/dev/sda1 50000000 8000000 42000000 16% /\n/dev/sda15 126678 10900 115778 8% /boot/efi\n/dev/sdb1 1000 220 780 22% /home\n";
+        "/dev/sda1 50000000 8000000 42000000 16% /\ntmpfs 1000 0 1000 0% /tmp\ntmpfs 400 1 399 1% /run\ntmpfs 5 0 5 0% /dev/shm\n" +
+        "/dev/sda15 126678 10900 115778 8% /boot/efi\n/dev/sdb1 1000 220 780 22% /home\n";
 
     [Test]
     public void ASampleIsReadFromTheCommandOutput()
@@ -325,7 +326,7 @@ public class FreetermHostStatusTests
         Assert.That(sample.User, Is.EqualTo("l1"));
         Assert.That(sample.Sessions, Is.EqualTo(4));
         Assert.That(sample.ReceivedBytes, Is.EqualTo(5_000_000), "the loopback interface does not count");
-        Assert.That(sample.Disks, Is.EqualTo(new[] { ("/", 16), ("/boot/efi", 8), ("/home", 22) }));
+        Assert.That(sample.Disks, Is.EqualTo(new[] { ("/", 16), ("/tmp", 0), ("/boot/efi", 8), ("/home", 22) }));
         Assert.That(HostSample.Parse("---\n---\n").HasData, Is.False);
     }
 

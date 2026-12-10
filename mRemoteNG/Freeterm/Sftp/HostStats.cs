@@ -12,7 +12,7 @@ namespace mRemoteNG.Freeterm.Sftp
         public const string Command =
             "hostname; echo ---; head -n 1 /proc/stat; echo ---; grep -E '^(MemTotal|MemAvailable):' /proc/meminfo; echo ---; " +
             "cat /proc/net/dev; echo ---; cut -d' ' -f1 /proc/uptime; echo ---; id -un; who 2>/dev/null | wc -l; echo ---; " +
-            "df -P -x tmpfs -x devtmpfs -x squashfs -x overlay -x efivarfs 2>/dev/null | tail -n +2";
+            "df -P -x devtmpfs -x squashfs -x overlay -x efivarfs 2>/dev/null | tail -n +2";
 
         public string Host { get; private set; } = string.Empty;
         public long CpuTotal { get; private set; }
@@ -75,6 +75,11 @@ namespace mRemoteNG.Freeterm.Sftp
                 // "Filesystem 1024-blocks Used Available Capacity Mounted on"
                 if (f.Length < 6 || !int.TryParse(f[4].TrimEnd('%'), out int percent)) continue;
                 string mount = string.Join(" ", f.Skip(5));
+                // Memory-backed and system mounts say nothing about the disks; /tmp is the one people watch.
+                if (f[0] == "tmpfs" && mount != "/tmp") continue;
+                if (mount.StartsWith("/run", StringComparison.Ordinal) || mount.StartsWith("/dev", StringComparison.Ordinal) ||
+                    mount.StartsWith("/sys", StringComparison.Ordinal) || mount.StartsWith("/snap", StringComparison.Ordinal) ||
+                    mount.StartsWith("/var/lib/docker", StringComparison.Ordinal)) continue;
                 if (sample.Disks.All(d => d.Mount != mount)) sample.Disks.Add((mount, Math.Clamp(percent, 0, 100)));
             }
 
