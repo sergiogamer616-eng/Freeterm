@@ -262,7 +262,7 @@ namespace mRemoteNG.UI.Forms
 
                 _selectedConnection = value;
                 UpdateWindowTitle();
-                try { _hostBar?.Follow(value); }
+                try { PlaceHostBar(); _hostBar?.Follow(value); }
                 catch (Exception ex) { Runtime.MessageCollector.AddExceptionStackTrace("Updating the status bar failed.", ex); }
                 try { AppWindows.SftpForm.FollowAndReveal(value); }
                 catch (Exception ex) { Runtime.MessageCollector.AddExceptionStackTrace("Updating the file panel failed.", ex); }
@@ -1149,6 +1149,39 @@ namespace mRemoteNG.UI.Forms
             {
                 Runtime.MessageCollector.AddExceptionStackTrace("Applying the view settings failed.", ex);
             }
+        }
+
+        private readonly HashSet<ConnectionWindow> _hostBarHomes = new();
+
+        /// <summary>
+        /// Puts the status bar inside the connection panel in use, right under its terminals, so
+        /// it starts at the terminal's left edge and sits above the notifications strip.
+        /// </summary>
+        private void PlaceHostBar()
+        {
+            if (_hostBar == null || _hostBar.IsDisposed) return;
+            ConnectionWindow window = pnlDock.ActiveDocument as ConnectionWindow ?? pnlDock.Documents.OfType<ConnectionWindow>().FirstOrDefault();
+            if (window == null || window.IsDisposed)
+            {
+                ReturnHostBar();
+                return;
+            }
+
+            if (ReferenceEquals(_hostBar.Parent, window)) return;
+            window.Controls.Add(_hostBar);
+            // Sent to the back so it takes the bottom edge before the terminals fill the rest.
+            _hostBar.SendToBack();
+            // A panel that closes would take the bar with it: it goes back to the main window first.
+            if (_hostBarHomes.Add(window))
+                window.FormClosing += (_, _) => { if (ReferenceEquals(_hostBar.Parent, window)) ReturnHostBar(); };
+        }
+
+        private void ReturnHostBar()
+        {
+            if (_hostBar == null || _hostBar.IsDisposed || ReferenceEquals(_hostBar.Parent, tsContainer.ContentPanel)) return;
+            tsContainer.ContentPanel.Controls.Add(_hostBar);
+            _hostBar.SendToBack();
+            _freetermToolbar.SendToBack();
         }
 
         /// <summary>Arranges the terminals of the active connection panel in one, two or four areas.</summary>

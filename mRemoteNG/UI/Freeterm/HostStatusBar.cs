@@ -86,6 +86,7 @@ namespace mRemoteNG.UI.Freeterm
         /// <summary>Points the bar at the session of the active tab.</summary>
         public void Follow(ConnectionInfo connection)
         {
+            if (IsDisposed) return;
             if (ReferenceEquals(connection, _connection) && (Visible || !_enabled)) return;
             _connection = connection;
             Stop();
