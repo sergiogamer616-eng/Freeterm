@@ -315,7 +315,7 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
         } else { $failures++ }
 
         $shot = 17
-        foreach ($tool in @('ASCII table', 'Running processes', 'Open network ports', 'SSH key generator', 'SSH tunnels (port forwarding)', 'Text editor', 'Compare files and folders', 'Tools panel')) {
+        foreach ($tool in @('ASCII table', 'Running processes', 'Open network ports', 'SSH key generator', 'SSH tunnels (port forwarding)', 'Text editor', 'Compare files and folders', 'Network packets capture', 'Tools panel')) {
             if (-not (Click-Element $root 'Tools')) { $failures++; continue }
             if ($shot -eq 17) { Save-Screen '17-tools-menu' }
             if (-not (Click-Visible $tool)) { $failures++; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); continue }

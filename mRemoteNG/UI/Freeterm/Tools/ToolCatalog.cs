@@ -41,17 +41,23 @@ namespace mRemoteNG.UI.Freeterm.Toolbox
                 new(system, FreetermStrings.ToolProcesses, "", () => ShowList("processes", Processes)),
                 new(system, FreetermStrings.ToolCmdAdmin, "", () => RunElevated("cmd.exe")),
                 new(system, FreetermStrings.ToolPowerShellAdmin, "", () => RunElevated("powershell.exe")),
+                new(system, FreetermStrings.XServer, "", ToggleXServer),
 
                 new(office, FreetermStrings.ToolTextEditor, "", () => new TextEditorForm().Show(FrmMain.Default)),
                 new(office, FreetermStrings.ToolDiff, "", () => ToolForm.ShowSingle("diff", () => new DiffForm())),
                 new(office, FreetermStrings.ToolAscii, "", () => ShowList("ascii", AsciiTable)),
 
+                new(network, FreetermStrings.ToolNetworkServices, "", () => ToolForm.ShowSingle("servers", () => new ServersForm())),
                 new(network, FreetermStrings.ToolTunnels, "", () => ToolForm.ShowSingle("tunnels", () => new TunnelsForm())),
                 new(network, FreetermStrings.ToolKeyGen, "", () => ToolForm.ShowSingle("keygen", () => new KeyGenForm())),
                 new(network, FreetermStrings.ToolOpenPorts, "", () => ShowList("ports", OpenPorts)),
                 new(network, FreetermStrings.ToolWakeOnLan, "", () => ToolForm.ShowSingle("wol", () => new WakeOnLanForm())),
                 new(network, FreetermStrings.ToolNetworkScanner, "", () => ShowList("netscan", NetworkScanner)),
             };
+
+            // Listed after the port scanner, like the menu this one follows.
+            ToolEntry capture = new(network, FreetermStrings.ToolPacketCapture, "", () => ToolForm.ShowSingle("capture", () => new PacketCaptureForm()));
+
 
             try
             {
@@ -63,7 +69,26 @@ namespace mRemoteNG.UI.Freeterm.Toolbox
                 Runtime.MessageCollector.AddExceptionStackTrace("Freeterm tools: looking for the port scanner failed.", ex);
             }
 
+            tools.Add(capture);
             return tools;
+        }
+
+        /// <summary>Starts or stops the X server, or explains how to get it when it is not installed.</summary>
+        public static void ToggleXServer()
+        {
+            IWin32Window owner = FrmMain.Default;
+            if (mRemoteNG.Freeterm.XServerLauncher.FindExecutable() == null)
+            {
+                DialogResult answer = MessageBox.Show(owner, FreetermStrings.XServerMissing, FreetermStrings.XServer, MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
+                if (answer == DialogResult.OK)
+                    Process.Start(new ProcessStartInfo(mRemoteNG.Freeterm.XServerLauncher.DownloadPage) { UseShellExecute = true })?.Dispose();
+                return;
+            }
+
+            bool running = mRemoteNG.Freeterm.XServerLauncher.IsRunning;
+            if (running) mRemoteNG.Freeterm.XServerLauncher.Stop();
+            else mRemoteNG.Freeterm.XServerLauncher.Start();
+            MessageBox.Show(owner, running ? FreetermStrings.XServerStopped : FreetermStrings.XServerStarted, FreetermStrings.XServer, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         /// <summary>Runs a tool and reports a failure instead of letting it take the application down.</summary>

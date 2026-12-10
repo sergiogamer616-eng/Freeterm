@@ -501,18 +501,7 @@ namespace mRemoteNG.UI.Controls
         {
             try
             {
-                if (XServerLauncher.FindExecutable() == null)
-                {
-                    DialogResult answer = MessageBox.Show(_mainForm, FreetermStrings.XServerMissing, FreetermStrings.XServer, MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
-                    if (answer == DialogResult.OK)
-                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(XServerLauncher.DownloadPage) { UseShellExecute = true })?.Dispose();
-                    return;
-                }
-
-                bool running = XServerLauncher.IsRunning;
-                if (running) XServerLauncher.Stop();
-                else XServerLauncher.Start();
-                MessageBox.Show(_mainForm, running ? FreetermStrings.XServerStopped : FreetermStrings.XServerStarted, FreetermStrings.XServer, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                ToolCatalog.ToggleXServer();
             }
             catch (Exception ex)
             {

@@ -330,6 +330,15 @@ namespace mRemoteNG.UI.Freeterm
         public static string ServerFtpHint => Spanish ? "Sin usuario: acceso anónimo de solo lectura." : "No user: anonymous, read-only access.";
         public static string ServerAddresses => Spanish ? "Direcciones de este equipo: {0}. Cada servidor comparte solo su carpeta, sin cifrar, con quien llegue a ese puerto." : "Addresses of this computer: {0}. Each server shares only its folder, unencrypted, with whoever can reach that port.";
 
+        public static string ToolNetworkServices => Spanish ? "Servicios de red (servidores)" : "Network services";
+        public static string ToolPacketCapture => Spanish ? "Captura de paquetes de red" : "Network packets capture";
+        public static string CaptureOpenFolder => Spanish ? "Abrir carpeta" : "Open folder";
+        public static string CaptureHint => Spanish ? "Captura con Packet Monitor de Windows. Iniciar y detener piden permiso de administrador." : "Captures with Windows Packet Monitor. Starting and stopping ask for administrator rights.";
+        public static string CaptureRunning => Spanish ? "Capturando. Pulsa Detener para guardar la captura." : "Capturing. Press Stop to save the capture.";
+        public static string CaptureRefused => Spanish ? "No se concedió el permiso de administrador." : "Administrator rights were not granted.";
+        public static string CaptureSaved => Spanish ? "Captura guardada para Wireshark en {0}" : "Capture saved for Wireshark in {0}";
+        public static string CaptureEmpty => Spanish ? "La captura no produjo ningún archivo. Puede que pktmon no esté disponible en esta versión de Windows." : "The capture produced no file. pktmon may not be available on this version of Windows.";
+
         public static string HomeHint => Spanish
             ? "Para conectar rápido, escribe usuario@servidor en la barra de conexión rápida y pulsa Intro."
             : "To connect quickly, type user@host in the quick connect bar and press Enter.";
