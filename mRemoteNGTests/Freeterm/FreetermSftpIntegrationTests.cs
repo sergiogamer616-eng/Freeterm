@@ -92,10 +92,30 @@ public class FreetermSftpIntegrationTests
             // Folders sort before files.
             Assert.That(session.List(remoteDir).Select(e => e.Name), Is.EqualTo(new[] { "tree", "renamed.bin" }));
 
-            // A cancelled transfer stops with the cancellation, not with a half-reported success.
-            using CancellationTokenSource cancelled = new();
-            cancelled.Cancel();
-            Assert.Throws<OperationCanceledException>(() => session.Upload(localFile, remoteDir, null, cancelled.Token));
+            // Cancelling in the middle of a file stops it and leaves no truncated file behind,
+            // on the server or locally.
+            string bigFile = Path.Combine(_local, "big.bin");
+            File.WriteAllBytes(bigFile, RandomNumberGenerator.GetBytes(1_000_000));
+            using (CancellationTokenSource midUpload = new())
+            {
+                Assert.Catch<OperationCanceledException>(() =>
+                    session.Upload(bigFile, remoteDir, (_, done, _) => { if (done > 0) midUpload.Cancel(); }, midUpload.Token));
+            }
+
+            Assert.That(session.List(remoteDir).Any(e => e.Name == "big.bin"), Is.False);
+
+            session.Upload(bigFile, remoteDir, null, CancellationToken.None);
+            RemoteEntry big = session.List(remoteDir).Single(e => e.Name == "big.bin");
+            string partials = Path.Combine(_local, "partials");
+            Directory.CreateDirectory(partials);
+            using (CancellationTokenSource midDownload = new())
+            {
+                Assert.Catch<OperationCanceledException>(() =>
+                    session.Download(big, partials, (_, done, _) => { if (done > 0) midDownload.Cancel(); }, midDownload.Token));
+            }
+
+            Assert.That(Directory.GetFiles(partials), Is.Empty);
+            session.Delete(big);
         }
         finally
         {

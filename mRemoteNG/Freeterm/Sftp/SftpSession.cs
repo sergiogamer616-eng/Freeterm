@@ -173,12 +173,38 @@ namespace mRemoteNG.Freeterm.Sftp
             long total = entry.Size;
             // Never overwrite a local file: a second download becomes "name (1).ext".
             target = UniqueLocalPath(target);
-            using FileStream stream = new(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            Client().DownloadFile(entry.FullPath, stream, done =>
+            try
+            {
+                using SftpFileStream remote = Client().OpenRead(entry.FullPath);
+                using FileStream local = new(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                Copy(remote, local, entry.Name, total, progress, cancel);
+            }
+            catch
+            {
+                // Half a file is worse than none: it looks complete in a folder listing.
+                try { if (File.Exists(target)) File.Delete(target); } catch (IOException) { /* reported by the original error */ }
+                throw;
+            }
+        }
+
+        // Copies in blocks on the calling thread, so progress arrives in order and a cancel
+        // takes effect at the next block instead of after the whole file.
+        private static void Copy(Stream source, Stream destination, string name, long total, Action<string, long, long> progress, CancellationToken cancel)
+        {
+            byte[] buffer = new byte[64 * 1024];
+            long done = 0;
+            progress?.Invoke(name, 0, total);
+            while (true)
             {
                 cancel.ThrowIfCancellationRequested();
-                progress?.Invoke(entry.Name, (long)done, total);
-            });
+                int read = source.Read(buffer, 0, buffer.Length);
+                if (read <= 0) break;
+                destination.Write(buffer, 0, read);
+                done += read;
+                progress?.Invoke(name, done, total);
+            }
+
+            destination.Flush();
         }
 
         public void Upload(string localPath, string remoteFolder, Action<string, long, long> progress, CancellationToken cancel)
@@ -196,12 +222,19 @@ namespace mRemoteNG.Freeterm.Sftp
             }
 
             long total = new FileInfo(localPath).Length;
-            using FileStream stream = new(localPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            Client().UploadFile(stream, target, true, done =>
+            try
             {
-                cancel.ThrowIfCancellationRequested();
-                progress?.Invoke(name, (long)done, total);
-            });
+                using FileStream local = new(localPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                using SftpFileStream remote = Client().Open(target, FileMode.Create, FileAccess.Write);
+                Copy(local, remote, name, total, progress, cancel);
+            }
+            catch
+            {
+                // Do not leave a truncated file on the server under the real name.
+                try { if (_client is { IsConnected: true } && _client.Exists(target)) _client.DeleteFile(target); }
+                catch (Exception) { /* reported by the original error */ }
+                throw;
+            }
         }
 
         public static string UniqueLocalPath(string path)
