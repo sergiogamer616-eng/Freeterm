@@ -5,7 +5,7 @@ using mRemoteNG.Connection;
 using mRemoteNG.Connection.Protocol;
 using mRemoteNG.Connection.Protocol.Terminal;
 using mRemoteNG.UI.Freeterm;
-using Renci.SshNet;
+using ConnectionInfo = mRemoteNG.Connection.ConnectionInfo;
 
 namespace mRemoteNG.Freeterm.Terminal
 {
@@ -63,7 +63,7 @@ namespace mRemoteNG.Freeterm.Terminal
             try
             {
                 if (!File.Exists(path)) return false;
-                using PrivateKeyFile _ = new(path);
+                using Renci.SshNet.PrivateKeyFile _ = new(path);
                 return false;
             }
             catch (Renci.SshNet.Common.SshPassPhraseNullOrEmptyException)
