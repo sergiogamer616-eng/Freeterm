@@ -237,6 +237,16 @@ public class FreetermTerminalTests
     }
 
     [Test]
+    public void ZoomChangesTheLetterSizeWithinLimits()
+    {
+        Assert.That(mRemoteNG.UI.Freeterm.Terminal.TerminalControl.ZoomedSize(10f, 0), Is.EqualTo(10f));
+        Assert.That(mRemoteNG.UI.Freeterm.Terminal.TerminalControl.ZoomedSize(10f, 3), Is.EqualTo(13f));
+        Assert.That(mRemoteNG.UI.Freeterm.Terminal.TerminalControl.ZoomedSize(10f, -2), Is.EqualTo(8f));
+        Assert.That(mRemoteNG.UI.Freeterm.Terminal.TerminalControl.ZoomedSize(10f, -50), Is.EqualTo(5f));
+        Assert.That(mRemoteNG.UI.Freeterm.Terminal.TerminalControl.ZoomedSize(10f, 500), Is.EqualTo(72f));
+    }
+
+    [Test]
     public void SpecialKeysAreEncodedAsXtermDoes()
     {
         Assert.That(KeyEncoder.Encode(Keys.Up, false), Is.EqualTo(Esc + "[A"));

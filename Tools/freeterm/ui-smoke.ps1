@@ -401,6 +401,18 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
                 [System.Windows.Forms.SendKeys]::SendWait('dir{ENTER}')
                 Start-Sleep -Seconds 3
                 Save-Screen '37-own-terminal-typed'
+                # Highlighting: words the server sends without colour. Then zoom in three steps with
+                # Ctrl + wheel and ask the server for its idea of the size, which must have shrunk.
+                [System.Windows.Forms.SendKeys]::SendWait('cls{ENTER}echo error warning info OK True False 10.95.1.20 00:1a:2b:3c:4d:5e{ENTER}')
+                Start-Sleep -Seconds 2
+                Save-Screen '38-own-terminal-highlight'
+                [FtNative]::keybd_event(0x11, 0, 0, [UIntPtr]::Zero)
+                foreach ($i in 1..3) { [FtNative]::mouse_event(0x0800, 0, 0, 120, [UIntPtr]::Zero); Start-Sleep -Milliseconds 300 }
+                [FtNative]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero)
+                Start-Sleep -Seconds 1
+                [System.Windows.Forms.SendKeys]::SendWait('mode con{ENTER}')
+                Start-Sleep -Seconds 2
+                Save-Screen '39-own-terminal-zoomed'
                 if ((Test-Path $proof) -and ((Get-Content $proof -Raw) -match 'own-terminal-ok')) { Log 'own terminal: the typed command ran on the server' }
                 else { Log 'own terminal: the typed command did NOT run'; $failures++ }
             } else { $failures++ }

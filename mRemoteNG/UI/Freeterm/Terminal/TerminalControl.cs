@@ -36,6 +36,7 @@ namespace mRemoteNG.UI.Freeterm.Terminal
         private StringBuilder _promptText;
         private bool _promptSecret;
         private readonly Dictionary<string, int[]> _highlightCache = new();
+        private int _zoomSteps;
 
         /// <summary>Colours words of the output (error, warning, OK, addresses…) that the server sent without a colour.</summary>
         public bool HighlightOutput { get; set; } = true;
@@ -93,10 +94,32 @@ namespace mRemoteNG.UI.Freeterm.Terminal
             RebuildFont();
         }
 
+        /// <summary>The size of the letters, in points, after zooming in or out a number of steps.</summary>
+        public static float ZoomedSize(float normalSize, int steps) => Math.Clamp(normalSize + steps, 5f, 72f);
+
+        /// <summary>How many steps the text is enlarged (positive) or reduced (negative) from its normal size.</summary>
+        public int ZoomSteps => _zoomSteps;
+
+        /// <summary>Makes the text larger or smaller; the number of columns and rows follows, and the server is told.</summary>
+        public void Zoom(int steps)
+        {
+            int target = _zoomSteps + steps;
+            if (ZoomedSize(_fontSize, target) == ZoomedSize(_fontSize, _zoomSteps)) return;
+            _zoomSteps = target;
+            RebuildFont();
+        }
+
+        public void ResetZoom()
+        {
+            if (_zoomSteps == 0) return;
+            _zoomSteps = 0;
+            RebuildFont();
+        }
+
         private void RebuildFont()
         {
             Font old = _font, oldBold = _boldFont;
-            float size = _fontSize;
+            float size = ZoomedSize(_fontSize, _zoomSteps);
             try
             {
                 _font = new Font(_fontName, size, FontStyle.Regular, GraphicsUnit.Point);
@@ -249,7 +272,8 @@ namespace mRemoteNG.UI.Freeterm.Terminal
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             base.OnMouseWheel(e);
-            ScrollBy(Math.Sign(e.Delta) * 3);
+            if ((ModifierKeys & Keys.Control) != 0) Zoom(Math.Sign(e.Delta));
+            else ScrollBy(Math.Sign(e.Delta) * 3);
         }
 
         #endregion
@@ -414,6 +438,13 @@ namespace mRemoteNG.UI.Freeterm.Terminal
             if ((e.Control && e.Shift && key == Keys.V) || (e.Shift && !e.Control && key == Keys.Insert))
             {
                 Paste();
+                e.Handled = e.SuppressKeyPress = true;
+                return;
+            }
+
+            if (e.Control && !e.Shift && !e.Alt && key is Keys.D0 or Keys.NumPad0)
+            {
+                ResetZoom();
                 e.Handled = e.SuppressKeyPress = true;
                 return;
             }
