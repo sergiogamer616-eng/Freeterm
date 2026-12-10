@@ -12,7 +12,7 @@ using WeifenLuo.WinFormsUI.Docking;
 namespace mRemoteNG.UI.Freeterm
 {
     /// <summary>
-    /// The vertical tabs at the left edge of the main window: sessions, tools, macros and files.
+    /// The vertical tabs at the left edge of the main window: sessions, tools, macros, files and properties.
     /// Each tab shows its panel in the side pane and hides the one that was there, so the pane
     /// holds one panel at a time and needs no tab row of its own. Clicking the tab of the panel
     /// on screen folds the pane away.
@@ -46,6 +46,9 @@ namespace mRemoteNG.UI.Freeterm
             Add(() => AppWindows.ToolsForm, () => FreetermStrings.Tools, "");
             Add(() => AppWindows.MacrosForm, () => FreetermStrings.Macros, "");
             Add(() => AppWindows.SftpForm, () => FreetermStrings.SftpTitle, "");
+            // The properties grid shares the side pane; without a tab of its own it would be left
+            // behind as a second panel and the pane could never fold away.
+            Add(() => AppWindows.ConfigForm, () => FreetermStrings.RailProperties, "");
 
             // Panels are also shown, hidden and moved by the docking library and by menus:
             // the highlighted tab follows what is really on screen.

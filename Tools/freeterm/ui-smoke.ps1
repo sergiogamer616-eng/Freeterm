@@ -269,7 +269,7 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
             return $false
         }
         # The vertical tabs: each one shows its panel; a second click folds the side pane away.
-        foreach ($tab in @('Sessions', 'Tools', 'Macros', 'Sftp')) {
+        foreach ($tab in @('Sessions', 'Tools', 'Macros', 'Properties', 'Sftp')) {
             if (-not (Click-Element $root "$tab tab")) { $failures++ }
             Save-Screen ("16-rail-" + $tab.ToLower())
         }
