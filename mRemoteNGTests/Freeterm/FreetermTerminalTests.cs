@@ -257,7 +257,7 @@ public class FreetermTerminalTests
     public void AFullScreenProgramGetsItsMainScreenBackLaidOutForTheNewWidth()
     {
         _parser.Feed("abcdefghijklmnopqr\r\n$ ");
-        _parser.Feed(Esc + "[?1049h" + "editor");
+        _parser.Feed(Esc + "[?1049h" + Esc + "[H" + "editor");
         _screen.Resize(8, 5);
         Assert.That(_screen.LineText(0), Is.EqualTo("editor"));
         _parser.Feed(Esc + "[?1049l");
