@@ -11,7 +11,8 @@ namespace mRemoteNG.UI.Freeterm.Terminal
 {
     /// <summary>
     /// Draws a <see cref="TerminalScreen"/> and turns keyboard and mouse into what the server
-    /// expects. Selecting text with the mouse copies it; the right button pastes.
+    /// expects. Selecting text with the mouse copies it (a double click picks the word, a triple
+    /// click the line); the right button pastes; Ctrl + click opens a web address in the browser.
     /// </summary>
     [SupportedOSPlatform("windows")]
     public sealed class TerminalControl : Control
@@ -37,6 +38,10 @@ namespace mRemoteNG.UI.Freeterm.Terminal
         private bool _promptSecret;
         private readonly Dictionary<string, int[]> _highlightCache = new();
         private int _zoomSteps;
+        private long _lastClickTick;
+        private Point _lastClickCell;
+        private int _clickCount;
+        private (int Line, int Start, int End)? _hoverLink;   // the address under the mouse while Ctrl is held
 
         /// <summary>Colours words of the output (error, warning, OK, addresses…) that the server sent without a colour.</summary>
         public bool HighlightOutput { get; set; } = true;
@@ -387,7 +392,9 @@ namespace mRemoteNG.UI.Freeterm.Terminal
             if (IsSelected(column, absoluteLine)) inverse = !inverse;
             if (inverse) (fore, back) = (back, fore);
             if ((cell.Flags & CellFlags.Dim) != 0) fore = Color.FromArgb((fore.R + back.R) / 2, (fore.G + back.G) / 2, (fore.B + back.B) / 2);
-            return (fore, back, cell.Flags & (CellFlags.Bold | CellFlags.Underline));
+            CellFlags flags = cell.Flags & (CellFlags.Bold | CellFlags.Underline);
+            if (_hoverLink is { } link && link.Line == absoluteLine && column >= link.Start && column <= link.End) flags |= CellFlags.Underline;
+            return (fore, back, flags);
         }
 
         private void InvalidateCaret()
@@ -421,12 +428,27 @@ namespace mRemoteNG.UI.Freeterm.Terminal
 
         protected override bool IsInputKey(Keys keyData) => true;
 
+        protected override bool IsInputChar(char charCode) => true;
+
         protected override bool ProcessDialogKey(Keys keyData) => false;
+
+        // A key travels to the window's menus before it reaches the control, and a menu with that
+        // shortcut keeps it: Ctrl+O opened a connection file instead of saving in nano. Only
+        // Freeterm's own few shortcuts are let through; the rest is for the server.
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData) =>
+            KeyEncoder.IsFreetermShortcut(keyData) && base.ProcessCmdKey(ref msg, keyData);
+
+        protected override void OnKeyUp(KeyEventArgs e)
+        {
+            base.OnKeyUp(e);
+            if (e.KeyCode == Keys.ControlKey) UpdateHoverLink();
+        }
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
             Keys key = e.KeyCode;
+            if (key == Keys.ControlKey) UpdateHoverLink();
 
             if (e.Shift && !e.Control && key is Keys.PageUp or Keys.PageDown)
             {
@@ -560,15 +582,96 @@ namespace mRemoteNG.UI.Freeterm.Terminal
             }
 
             if (e.Button != MouseButtons.Left) return;
-            _selectionStart = CellAt(e.Location);
+            Point at = CellAt(e.Location);
+            if ((ModifierKeys & Keys.Control) != 0 && TextPicker.LinkAt(TextAt(at.Y), at.X) is { } link)
+            {
+                OpenLink(link.Url);
+                return;
+            }
+
+            // Clicks in a row on the same spot: the second picks the word, the third the line.
+            long now = Environment.TickCount64;
+            bool again = at == _lastClickCell && now - _lastClickTick <= SystemInformation.DoubleClickTime;
+            _clickCount = again ? _clickCount % 3 + 1 : 1;
+            _lastClickTick = now;
+            _lastClickCell = at;
+            if (_clickCount > 1)
+            {
+                string text = TextAt(at.Y);
+                (int start, int end) = _clickCount == 2 ? TextPicker.WordAt(text, at.X) : TextPicker.LineSpan(text);
+                _selecting = false;
+                if (end < start) _selectionStart = _selectionEnd = null;
+                else
+                {
+                    _selectionStart = new Point(start, at.Y);
+                    _selectionEnd = new Point(end, at.Y);
+                    CopySelection();
+                }
+
+                Invalidate();
+                return;
+            }
+
+            _selectionStart = at;
             _selectionEnd = null;
             _selecting = true;
             Invalidate();
         }
 
+        // The text of a line counted from the top of the history, as wide as the screen.
+        private string TextAt(int absoluteLine)
+        {
+            lock (_sync)
+            {
+                int row = absoluteLine - _screen.HistoryCount;
+                TerminalCell[] line = absoluteLine < 0 ? null
+                    : row < 0 ? _screen.HistoryLine(absoluteLine)
+                    : row < _screen.Rows ? _screen.Line(row) : null;
+                return TerminalScreen.TextOf(line, trim: false);
+            }
+        }
+
+        // Only http and https addresses get here. Windows opens them in the default browser, in
+        // a new tab of the window that is already open.
+        private static void OpenLink(string url)
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+            {
+                mRemoteNG.App.Runtime.MessageCollector.AddExceptionStackTrace("Freeterm terminal: opening " + url + " in the browser failed.", ex);
+            }
+        }
+
+        // With Ctrl held, the address under the mouse is underlined and the pointer becomes a hand.
+        private void UpdateHoverLink()
+        {
+            (int Line, int Start, int End)? hover = null;
+            Point mouse = PointToClient(MousePosition);
+            if ((ModifierKeys & Keys.Control) != 0 && !_selecting && ClientRectangle.Contains(mouse))
+            {
+                Point at = CellAt(mouse);
+                if (TextPicker.LinkAt(TextAt(at.Y), at.X) is { } link) hover = (at.Y, link.Start, link.End);
+            }
+
+            if (Nullable.Equals(hover, _hoverLink)) return;
+            _hoverLink = hover;
+            Cursor = hover == null ? Cursors.IBeam : Cursors.Hand;
+            Invalidate();
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            UpdateHoverLink();
+        }
+
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
+            UpdateHoverLink();
             if (!_selecting) return;
             Point cell = CellAt(e.Location);
             if (_selectionEnd == cell) return;

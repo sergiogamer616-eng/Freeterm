@@ -13,6 +13,10 @@ namespace mRemoteNG.Freeterm.Terminal
             // xterm's modifier number: 2 shift, 3 alt, 5 control, and their sums.
             int modifier = 1 + (shift ? 1 : 0) + (alt ? 2 : 0) + (control ? 4 : 0);
 
+            // Control and a letter is the control character of that letter (Ctrl+C is 3, Ctrl+O is 15…).
+            // Control with Alt is AltGr on many keyboards and writes a character instead.
+            if (control && !alt && key >= Keys.A && key <= Keys.Z) return ((char)(key - Keys.A + 1)).ToString();
+
             switch (key)
             {
                 case Keys.Enter: return alt ? "\u001b\r" : "\r";
@@ -44,6 +48,20 @@ namespace mRemoteNG.Freeterm.Terminal
                 case Keys.F12: return Tilde(24, modifier);
                 default: return null;
             }
+        }
+
+        /// <summary>
+        /// Whether a key pressed in the terminal is one of Freeterm's own shortcuts: changing tab
+        /// or session, full screen and whatever uses Alt (the menus, Alt+F4). Every other key is
+        /// for the program running in the terminal, even when a menu has the same shortcut.
+        /// </summary>
+        public static bool IsFreetermShortcut(Keys keyData)
+        {
+            Keys key = keyData & Keys.KeyCode;
+            if ((keyData & Keys.Alt) != 0) return true;
+            if (key == Keys.F11) return true;
+            if ((keyData & Keys.Control) == 0) return false;
+            return key is Keys.Tab or Keys.PageUp or Keys.PageDown || (key >= Keys.D1 && key <= Keys.D9);
         }
 
         private static string Cursor(char letter, int modifier, bool application) =>
