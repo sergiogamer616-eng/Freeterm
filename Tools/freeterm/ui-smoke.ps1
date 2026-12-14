@@ -425,6 +425,28 @@ if ($env:FREETERM_SFTP_HOST -and $env:FREETERM_SFTP_USER -and $env:FREETERM_SFTP
                 [System.Windows.Forms.SendKeys]::SendWait('mode con{ENTER}')
                 Start-Sleep -Seconds 2
                 Save-Screen '39-own-terminal-zoomed'
+                # Control keys belong to the program in the terminal. Ctrl+C must stop a command that
+                # never ends by itself (what is typed next only runs if it did), and Ctrl+O must reach
+                # the server instead of opening Freeterm's "open connection file" dialog.
+                $ctrlProof = Join-Path $env:USERPROFILE 'ft-ctrl-c.txt'
+                Remove-Item $ctrlProof -ErrorAction SilentlyContinue
+                [System.Windows.Forms.SendKeys]::SendWait('ping -t 127.0.0.1{ENTER}')
+                Start-Sleep -Seconds 3
+                [System.Windows.Forms.SendKeys]::SendWait('^c')
+                Start-Sleep -Seconds 2
+                [System.Windows.Forms.SendKeys]::SendWait('echo ctrl-c-ok>ft-ctrl-c.txt{ENTER}')
+                Start-Sleep -Seconds 2
+                Save-Screen '39b-own-terminal-ctrl-c'
+                if ((Test-Path $ctrlProof) -and ((Get-Content $ctrlProof -Raw) -match 'ctrl-c-ok')) { Log 'own terminal: Ctrl+C stopped the running command' }
+                else { Log 'own terminal: Ctrl+C did NOT stop the running command'; $failures++ }
+                [System.Windows.Forms.SendKeys]::SendWait('^o')
+                Start-Sleep -Seconds 2
+                Save-Screen '39c-own-terminal-ctrl-o'
+                $fileDialog = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ClassNameProperty, '#32770')))
+                if ($null -eq $fileDialog) { Log 'own terminal: Ctrl+O went to the terminal' }
+                else { Log 'own terminal: Ctrl+O opened a Freeterm dialog instead of reaching the terminal'; $failures++ }
+                [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+                Start-Sleep -Milliseconds 800
                 if ((Test-Path $proof) -and ((Get-Content $proof -Raw) -match 'own-terminal-ok')) { Log 'own terminal: the typed command ran on the server' }
                 else { Log 'own terminal: the typed command did NOT run'; $failures++ }
             } else { $failures++ }
