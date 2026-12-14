@@ -70,6 +70,10 @@ namespace mRemoteNG.Freeterm.Terminal
         private int _scrollTop, _scrollBottom;
         private int _savedX, _savedY;
         private bool _wrapPending;
+        // Lines whose text continues on the next line because it reached the right edge. Kept
+        // apart from the cells and forgotten with the line itself.
+        private readonly System.Runtime.CompilerServices.ConditionalWeakTable<TerminalCell[], object> _wrapped = new();
+        private static readonly object WrappedMark = new();
 
         public int Columns { get; private set; }
         public int Rows { get; private set; }
@@ -137,12 +141,21 @@ namespace mRemoteNG.Freeterm.Terminal
 
         public string LineText(int row) => TextOf(_lines[row]);
 
+        private bool IsWrapped(TerminalCell[] line) => _wrapped.TryGetValue(line, out _);
+
+        private void SetWrapped(TerminalCell[] line, bool wrapped)
+        {
+            if (wrapped) _wrapped.AddOrUpdate(line, WrappedMark);
+            else _wrapped.Remove(line);
+        }
+
         #region Writing
 
         public void Put(char c)
         {
             if (_wrapPending && AutoWrap)
             {
+                SetWrapped(_lines[CursorY], true);
                 CursorX = 0;
                 LineFeed();
             }
@@ -309,6 +322,7 @@ namespace mRemoteNG.Freeterm.Terminal
             TerminalCell[] line = _lines[CursorY];
             int from = mode == 0 ? CursorX : 0, to = mode == 1 ? CursorX : Columns - 1;
             for (int x = from; x <= to; x++) line[x] = TerminalCell.Blank(Background);
+            if (mode != 1) SetWrapped(line, false);
             _wrapPending = false;
         }
 
@@ -368,8 +382,10 @@ namespace mRemoteNG.Freeterm.Terminal
         }
 
         /// <summary>
-        /// Changes the size. Lines keep their left part; when the screen gets shorter the lines above
-        /// the cursor go to the history instead of being lost.
+        /// Changes the size. On the main screen the text is laid out again: a line that no longer
+        /// fits continues on the next one, and joins up again when there is room. Lines pushed off
+        /// the top go to the history. A full-screen program's screen is only cut or padded, since
+        /// the program draws it again itself.
         /// </summary>
         public void Resize(int columns, int rows)
         {
@@ -377,23 +393,113 @@ namespace mRemoteNG.Freeterm.Terminal
             rows = Math.Max(1, rows);
             if (columns == Columns && rows == Rows) return;
 
-            int drop = Math.Max(0, CursorY - (rows - 1));
-            if (!AlternateActive)
+            if (AlternateActive)
             {
-                for (int y = 0; y < drop; y++)
-                {
-                    _history.Add(_lines[y]);
-                    if (_history.Count > MaxHistory) _history.RemoveAt(0);
-                }
+                int drop = Math.Max(0, CursorY - (rows - 1));
+                _lines = Refit(_lines, drop, columns, rows);
+                // The cursor the program will put back when it ends moves with the text too.
+                _savedPrimary = Reflow(_savedPrimary ?? NewGrid(Columns, Rows), columns, rows, _savedX, _savedY, out _savedX, out _savedY);
+                _savedX = Math.Min(_savedX, columns - 1);
+                CursorY -= drop;
+            }
+            else
+            {
+                // A cursor waiting to wrap is really one place after the last column.
+                _lines = Reflow(_lines, columns, rows, CursorX + (_wrapPending ? 1 : 0), CursorY, out int x, out int y);
+                CursorX = x;
+                CursorY = y;
             }
 
-            _lines = Refit(_lines, drop, columns, rows);
-            if (_savedPrimary != null) _savedPrimary = Refit(_savedPrimary, 0, columns, rows);
             Columns = columns;
             Rows = rows;
             _scrollTop = 0;
             _scrollBottom = rows - 1;
-            MoveTo(CursorX, CursorY - drop);
+            bool pending = !AlternateActive && CursorX >= columns;
+            MoveTo(CursorX, CursorY);
+            _wrapPending = pending;
+        }
+
+        private static bool IsBlank(TerminalCell cell) =>
+            cell.Char is ' ' or '\0' && cell.Background == TerminalColors.Default && (cell.Flags & (CellFlags.Inverse | CellFlags.Underline)) == 0;
+
+        // Lays the history and a main screen out again for a new width and returns the new screen.
+        // The cursor (when there is one) stays on the character it was on.
+        private TerminalCell[][] Reflow(TerminalCell[][] screen, int columns, int rows, int cursorX, int cursorY, out int newX, out int newY)
+        {
+            // What is in use: everything down to the last line with text, or to the cursor's line.
+            int used = screen.Length;
+            while (used > 0 && used - 1 > cursorY && Array.TrueForAll(screen[used - 1], IsBlank)) used--;
+
+            List<TerminalCell[]> old = new(_history.Count + used);
+            old.AddRange(_history);
+            for (int y = 0; y < used; y++) old.Add(screen[y]);
+            int topIndex = _history.Count, cursorIndex = cursorY < 0 ? -1 : _history.Count + cursorY;
+
+            List<TerminalCell[]> laid = new(old.Count);
+            int newTop = 0, newCursorLine = -1;
+            newX = 0;
+            List<TerminalCell> text = new();
+            for (int i = 0; i < old.Count;)
+            {
+                // One written line: its pieces, each but the last one wrapped at the right edge.
+                text.Clear();
+                int first = laid.Count, cursorOffset = -1;
+                bool holdsTop = false;
+                while (true)
+                {
+                    TerminalCell[] piece = old[i];
+                    bool continues = IsWrapped(piece) && i + 1 < old.Count;
+                    if (i == topIndex) holdsTop = true;
+                    if (i == cursorIndex) cursorOffset = text.Count + cursorX;
+                    int length = piece.Length;
+                    if (!continues)
+                    {
+                        while (length > 0 && IsBlank(piece[length - 1])) length--;
+                    }
+
+                    for (int x = 0; x < length; x++) text.Add(piece[x]);
+                    i++;
+                    if (!continues) break;
+                }
+
+                // Blank cells up to the cursor are kept: the cursor may sit after the text.
+                while (text.Count < cursorOffset) text.Add(TerminalCell.Blank());
+
+                int pieces = Math.Max(1, (text.Count + columns - 1) / columns);
+                for (int n = 0; n < pieces; n++)
+                {
+                    TerminalCell[] line = NewLine(columns);
+                    int from = n * columns, count = Math.Min(columns, text.Count - from);
+                    for (int x = 0; x < count; x++) line[x] = text[from + x];
+                    if (n < pieces - 1) SetWrapped(line, true);
+                    laid.Add(line);
+                }
+
+                // The top of the screen stays at the start of the line it was showing a part of.
+                if (holdsTop) newTop = first;
+                if (cursorOffset >= 0)
+                {
+                    // After a full last piece the cursor is left one past the edge: it waits to wrap.
+                    int part = Math.Min(cursorOffset / columns, pieces - 1);
+                    newCursorLine = first + part;
+                    newX = Math.Min(cursorOffset - part * columns, columns);
+                }
+            }
+
+            // The screen starts where it did, or lower when the cursor would otherwise fall below it.
+            if (topIndex >= old.Count) newTop = laid.Count;
+            if (newCursorLine >= 0) newTop = Math.Max(newTop, newCursorLine - (rows - 1));
+            else newTop = Math.Max(newTop, laid.Count - rows);
+            newTop = Math.Clamp(newTop, 0, laid.Count);
+            newY = newCursorLine < 0 ? 0 : newCursorLine - newTop;
+
+            _history.Clear();
+            int keepFrom = Math.Max(0, newTop - MaxHistory);
+            for (int i = keepFrom; i < newTop; i++) _history.Add(laid[i]);
+
+            TerminalCell[][] grid = new TerminalCell[rows][];
+            for (int y = 0; y < rows; y++) grid[y] = newTop + y < laid.Count ? laid[newTop + y] : NewLine(columns);
+            return grid;
         }
 
         private static TerminalCell[][] Refit(TerminalCell[][] old, int skip, int columns, int rows)

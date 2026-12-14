@@ -187,6 +187,87 @@ public class FreetermTerminalTests
         Assert.That(_screen.LineText(2), Is.EqualTo("five!"));
     }
 
+    [Test]
+    public void ANarrowerScreenWrapsTheTextInsteadOfLosingIt()
+    {
+        _parser.Feed("first\r\nabcdefghijklmnopqr\r\nlast");   // 20 columns, 5 rows
+        _screen.Resize(8, 5);
+        Assert.That(_screen.LineText(0), Is.EqualTo("first"));
+        Assert.That(_screen.LineText(1), Is.EqualTo("abcdefgh"));
+        Assert.That(_screen.LineText(2), Is.EqualTo("ijklmnop"));
+        Assert.That(_screen.LineText(3), Is.EqualTo("qr"));
+        Assert.That(_screen.LineText(4), Is.EqualTo("last"));
+        Assert.That((_screen.CursorX, _screen.CursorY), Is.EqualTo((4, 4)));
+
+        // Wider again: the pieces join up and nothing is left behind.
+        _screen.Resize(20, 5);
+        Assert.That(_screen.LineText(1), Is.EqualTo("abcdefghijklmnopqr"));
+        Assert.That(_screen.LineText(2), Is.EqualTo("last"));
+        Assert.That(_screen.LineText(3), Is.EqualTo(string.Empty));
+        Assert.That((_screen.CursorX, _screen.CursorY), Is.EqualTo((4, 2)));
+        Assert.That(_screen.HistoryCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void WrappedTextThatNoLongerFitsOnTheScreenGoesToTheHistoryWhole()
+    {
+        _parser.Feed("abcdefghijklmnopqr\r\ntwo\r\nthree\r\n$ ");
+        _screen.Resize(6, 4);
+        // abcdef / ghijkl / mnopqr / two / three / "$ " are six lines for four rows.
+        Assert.That(_screen.HistoryCount, Is.EqualTo(2));
+        Assert.That(TerminalScreen.TextOf(_screen.HistoryLine(0)), Is.EqualTo("abcdef"));
+        Assert.That(TerminalScreen.TextOf(_screen.HistoryLine(1)), Is.EqualTo("ghijkl"));
+        Assert.That(_screen.LineText(0), Is.EqualTo("mnopqr"));
+        Assert.That(_screen.LineText(3), Is.EqualTo("$"));
+        Assert.That((_screen.CursorX, _screen.CursorY), Is.EqualTo((2, 3)));
+
+        _screen.Resize(20, 4);
+        Assert.That(_screen.HistoryCount, Is.EqualTo(0));
+        Assert.That(_screen.LineText(0), Is.EqualTo("abcdefghijklmnopqr"));
+        Assert.That(_screen.LineText(3), Is.EqualTo("$"));
+        Assert.That((_screen.CursorX, _screen.CursorY), Is.EqualTo((2, 3)));
+    }
+
+    [Test]
+    public void ALineTheTerminalWrappedItselfJoinsUpOnAWiderScreen()
+    {
+        _parser.Feed("abcdefghijklmnopqrstuvwxyz");   // wraps after 20 characters
+        Assert.That(_screen.LineText(1), Is.EqualTo("uvwxyz"));
+        _screen.Resize(30, 5);
+        Assert.That(_screen.LineText(0), Is.EqualTo("abcdefghijklmnopqrstuvwxyz"));
+        Assert.That(_screen.LineText(1), Is.EqualTo(string.Empty));
+        Assert.That((_screen.CursorX, _screen.CursorY), Is.EqualTo((26, 0)));
+    }
+
+    [Test]
+    public void TypingGoesOnAfterTheTextWhenAFullLineIsResized()
+    {
+        _parser.Feed("abcdefghijklmnopqrst");   // exactly 20: the cursor waits at the edge
+        _screen.Resize(10, 5);
+        _parser.Feed("u");
+        Assert.That(_screen.LineText(0), Is.EqualTo("abcdefghij"));
+        Assert.That(_screen.LineText(1), Is.EqualTo("klmnopqrst"));
+        Assert.That(_screen.LineText(2), Is.EqualTo("u"));
+        _screen.Resize(30, 5);
+        _parser.Feed("v");
+        Assert.That(_screen.LineText(0), Is.EqualTo("abcdefghijklmnopqrstuv"));
+    }
+
+    [Test]
+    public void AFullScreenProgramGetsItsMainScreenBackLaidOutForTheNewWidth()
+    {
+        _parser.Feed("abcdefghijklmnopqr\r\n$ ");
+        _parser.Feed(Esc + "[?1049h" + "editor");
+        _screen.Resize(8, 5);
+        Assert.That(_screen.LineText(0), Is.EqualTo("editor"));
+        _parser.Feed(Esc + "[?1049l");
+        Assert.That(_screen.LineText(0), Is.EqualTo("abcdefgh"));
+        Assert.That(_screen.LineText(1), Is.EqualTo("ijklmnop"));
+        Assert.That(_screen.LineText(2), Is.EqualTo("qr"));
+        Assert.That(_screen.LineText(3), Is.EqualTo("$"));
+        Assert.That((_screen.CursorX, _screen.CursorY), Is.EqualTo((2, 3)));
+    }
+
     private static string Marked(string line)
     {
         // The line with each highlighted stretch wrapped as [colour:text].

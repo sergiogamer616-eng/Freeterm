@@ -235,6 +235,10 @@ namespace mRemoteNG.UI.Freeterm.Terminal
             }
 
             if (!changed) return;
+            // The text was laid out again: what was selected is no longer where it was.
+            _selectionStart = _selectionEnd = null;
+            _selecting = false;
+            _hoverLink = null;
             SyncScrollBar();
             GridResized?.Invoke(columns, rows);
         }
